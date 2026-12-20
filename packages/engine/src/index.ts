@@ -1,7 +1,7 @@
 export { detect, type DetectOptions } from './detect.ts';
 export type { BloomData } from './bloom.ts';
 export { buildCompanyList, type CompanyList } from './detectors/company.ts';
-export { fingerprint, hashTerm } from './hash.ts';
+export { FINGERPRINTABLE, fingerprint, hashTerm } from './hash.ts';
 export { createMaskSession, mask, rehydrate, type Masked, type MaskSession, type Vault } from './mask.ts';
 export { normalize, type Normalized } from './normalize.ts';
 export { score, type Band, type Destination, type Exposure, type Score } from './score.ts';

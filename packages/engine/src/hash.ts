@@ -1,6 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import type { Finding } from './types.ts';
+import type { Finding, FindingType } from './types.ts';
 
 export const saltedHash = (salt: string, value: string): string =>
   bytesToHex(sha256(utf8ToBytes(`${salt}\0${value}`)));
@@ -44,6 +44,19 @@ export function createHashMatcher(salt: string, hashes: readonly string[]): (phr
   };
 }
 
-/** Salted SHA-256 of a finding's canonical value, for Whispers. */
-export const fingerprint = (finding: Finding, orgSalt: string): string =>
-  saltedHash(orgSalt, finding.canonical);
+/**
+ * Only secrets, hostnames and structure names may be fingerprinted. Emails, phones,
+ * cards, ids and single words have so few possible values that a hash can be guessed.
+ */
+export const FINGERPRINTABLE: ReadonlySet<FindingType> = new Set<FindingType>([
+  'private-key', 'aws-access-key', 'github-token', 'stripe-key', 'slack-token', 'google-api-key',
+  'openai-key', 'anthropic-key', 'jwt', 'connection-string', 'secret-assignment', 'high-entropy',
+  'internal-host', 'table-name', 'api-path', 'graphql-type', 'auth-logic',
+]);
+
+/** Salted SHA-256 of a finding's canonical value, or null if that type must not be fingerprinted. */
+export function fingerprint(finding: Finding, orgSalt: string): string | null {
+  if (!FINGERPRINTABLE.has(finding.type)) return null;
+  const value = finding.type === 'internal-host' ? finding.canonical.toLowerCase() : finding.canonical;
+  return saltedHash(orgSalt, value);
+}

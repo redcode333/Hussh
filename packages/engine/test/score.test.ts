@@ -61,11 +61,19 @@ describe('score', () => {
 
 describe('fingerprint', () => {
   it('is stable, salted and hides the value', () => {
-    const found = item('high', 'email', 'demo.user@example.test');
+    const found = item('medium', 'internal-host', 'demo-db.int.test');
     const a = fingerprint(found, 'salt-a');
     expect(a).toMatch(/^[0-9a-f]{64}$/);
     expect(fingerprint({ ...found }, 'salt-a')).toBe(a);
     expect(fingerprint(found, 'salt-b')).not.toBe(a);
     expect(a).not.toContain('demo');
+    expect(fingerprint({ ...found, canonical: 'DEMO-DB.int.test' }, 'salt-a')).toBe(a);
   });
+
+  it.each(['email', 'phone', 'card', 'pan', 'aadhaar', 'ifsc', 'ipv4', 'codename'] as const)(
+    'refuses to fingerprint a %s',
+    (type) => {
+      expect(fingerprint(item('high', type), 'salt-a')).toBeNull();
+    },
+  );
 });
