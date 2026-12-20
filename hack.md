@@ -27,7 +27,7 @@ No app can be started yet.
 
 ### Faster company words — 2026-12-20
 - Branch: `perf/company-words`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/5
 - Built:
   - `buildCompanyList`: salted SHA-256 hashes plus a Bloom filter; only filter hits are hashed with SHA-256
   - LRU cache (4096 phrases) per list, shared across scans
