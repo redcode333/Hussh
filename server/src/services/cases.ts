@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
 import { append } from './chain.ts';
 import type { Context } from './context.ts';
-import type { CaseAction } from './schemas.ts';
+import type { CaseAction, StoredEvent } from './schemas.ts';
 
 export interface CaseInput {
   kind: 'whispers' | 'event';
@@ -53,23 +53,41 @@ export async function openCase({ store: { db, t } }: Context, input: CaseInput):
   }
 }
 
-type CaseRow = Awaited<ReturnType<typeof findCase>>;
-
-const view = (row: NonNullable<CaseRow>) => ({
-  id: row.id, kind: row.kind, pseudonymousUser: row.pseudonym, destination: row.destination,
-  assets: assetsOf(row.asset), status: row.status, expected: row.expected === 1, score: row.score,
-  shared: row.shared, total: row.total, createdAt: row.createdAt, updatedAt: row.updatedAt,
-});
-
 export async function findCase({ store: { db, t } }: Context, id: string) {
   const [row] = await db.select().from(t.cases).where(eq(t.cases.id, id));
   return row;
 }
 
-export async function listCases({ store: { db, t } }: Context, status?: string) {
+/** Cases with what an admin needs to tell them apart: the team, and what opened each one. */
+async function views({ store: { db, t } }: Context, rows: (typeof t.cases.$inferSelect)[]) {
+  if (rows.length === 0) return [];
+  const links = await db.select().from(t.caseEvents).where(inArray(t.caseEvents.caseId, rows.map((r) => r.id)));
+  const stored = links.length ? await db.select().from(t.events).where(inArray(t.events.seq, links.map((l) => l.seq))) : [];
+  const events = new Map(stored.filter((e) => e.type === 'event').map((e) => [e.seq, JSON.parse(e.payload) as StoredEvent]));
+  const devices = await db.select().from(t.devices);
+
+  return rows.map((row) => {
+    const own = links.filter((l) => l.caseId === row.id).sort((a, b) => a.seq - b.seq).flatMap((l) => events.get(l.seq) ?? []);
+    const last = own.at(-1);
+    const trigger = row.kind === 'whispers' ? 'whispers' : last?.kind === 'exception' ? 'exception' : (last?.action ?? 'held');
+    return {
+      id: row.id, kind: row.kind, pseudonymousUser: row.pseudonym, destination: row.destination,
+      assets: assetsOf(row.asset), status: row.status, expected: row.expected === 1, score: row.score,
+      shared: row.shared, total: row.total, createdAt: row.createdAt, updatedAt: row.updatedAt,
+      team: devices.find((d) => d.pseudonym === row.pseudonym)?.team ?? '',
+      trigger,
+      eventKind: last?.kind ?? 'paste',
+      account: last?.destination?.accountType ?? 'unknown',
+      findingTypes: [...new Set(own.flatMap((e) => (e.findings ?? []).map((f) => f.type)))],
+    };
+  });
+}
+
+export async function listCases(ctx: Context, status?: string) {
+  const { db, t } = ctx.store;
   const query = db.select().from(t.cases);
   const rows = await (status ? query.where(eq(t.cases.status, status)) : query).orderBy(desc(t.cases.updatedAt));
-  return rows.map(view);
+  return views(ctx, rows);
 }
 
 /** A case and its events, oldest first. Device ids are left out: they would identify the person. */
@@ -80,7 +98,7 @@ export async function caseDetail(ctx: Context, id: string) {
   const seqs = (await db.select().from(t.caseEvents).where(eq(t.caseEvents.caseId, id))).map((l) => l.seq);
   const events = seqs.length ? await db.select().from(t.events).where(inArray(t.events.seq, seqs)).orderBy(asc(t.events.seq)) : [];
   return {
-    ...view(row),
+    ...(await views(ctx, [row]))[0]!,
     timeline: events.map((e) => ({ id: e.id, type: e.type, receivedAt: e.receivedAt, data: JSON.parse(e.payload) as unknown })),
   };
 }
@@ -109,7 +127,8 @@ export async function actOnCase(ctx: Context, id: string, action: CaseAction, no
     await db.insert(t.notices).values({ id: audit.id, pseudonym: row.pseudonym, caseId: id, message, createdAt: audit.receivedAt });
   }
 
-  const result = { case: view({ ...row, status, expected, updatedAt: audit.receivedAt }), auditId: audit.id };
+  const [updated] = await views(ctx, [{ ...row, status, expected, updatedAt: audit.receivedAt }]);
+  const result = { case: updated!, auditId: audit.id };
   if (action !== 'open-investigation') return result;
   const devices = await db.select().from(t.devices).where(eq(t.devices.pseudonym, row.pseudonym));
   return {

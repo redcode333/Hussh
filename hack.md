@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish. Next: step 5, drop zone.
+Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish, step 6 Watchtower (feat/watchtower). Next: step 5, drop zone.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -13,12 +13,24 @@ Node 22.18 or later (`.nvmrc`).
 
 ```
 npm install
-npm test                        # engine, server, island and repo tests (server on SQLite)
+npm test                        # engine, server, island, Watchtower and repo tests (server on SQLite)
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/db npx vitest run server   # server on Postgres
 npm run typecheck
 npm run lint
-npm run build                   # builds the island into apps/island/out
+npm run build                   # island into apps/island/out, Watchtower into apps/watchtower/dist
 ```
+
+Watchtower demo (throwaway database, seed data, nothing else to set up):
+```
+npm run build -w @hussh/watchtower
+npm run demo -w @hussh/watchtower                  # http://127.0.0.1:8080, password demo-admin-passphrase
+npm run demo -w @hussh/watchtower -- --shot        # needs Edge; saves docs/screens/watchtower.png and stops
+```
+The demo password works only for this demo server. A real server takes the password whose hash is in `ADMIN_PASSWORD_HASH`.
+
+Watchtower in development: start a server on port 8080 (`COOKIE_SECURE=false` in `server/.env`), then `npm run dev -w @hussh/watchtower` and open the address Vite prints. `HUSSH_SERVER` points the proxy elsewhere.
+
+After `npm run build`, `npm start -w server` serves Watchtower at the server's address. Docker Compose builds it into the image: sign in at http://127.0.0.1:8080.
 
 Island (desktop app), in development:
 ```
@@ -71,6 +83,7 @@ Uses the fake key and the local page in `fixtures/`. Nothing leaves the computer
 | ANCHOR_PATH | no | daily chain-head file, default `./anchors.log` |
 | HOST, PORT | no | default 127.0.0.1, 8080 |
 | COOKIE_SECURE | no | default true; false only for plain http |
+| WATCHTOWER_DIR | no | built dashboard to serve, default `apps/watchtower/dist` |
 | POSTGRES_PASSWORD | compose | letters and digits |
 
 ## Endpoints
@@ -80,11 +93,25 @@ Errors are `{error, code}`.
 |---|---|
 | anyone | `GET /healthz`, `POST /v1/devices/register`, `POST /v1/admin/login` |
 | device (bearer) | `POST /v1/events`, `GET /v1/policy`, `GET /v1/trust`, `GET /v1/notices`, `GET /v1/me/summary?since=` |
-| admin (cookie, `x-csrf-token` on changes) | `GET /v1/admin/session`, `POST /v1/admin/logout`, `GET /v1/policy`, `PUT /v1/policy`, `GET/PUT /v1/trust`, `GET/PUT /v1/assets`, `GET /v1/cases`, `GET /v1/cases/:id`, `POST /v1/cases/:id/actions`, `GET /v1/stats?range=week\|month`, `GET /v1/audit/verify`, `GET /v1/audit/anchors` |
+| admin (cookie, `x-csrf-token` on changes) | `GET /v1/admin/session`, `POST /v1/admin/logout`, `GET /v1/policy`, `PUT /v1/policy`, `GET/PUT /v1/trust`, `GET/PUT /v1/assets`, `GET /v1/tools/new`, `GET /v1/org`, `GET /v1/admin/enrolment`, `GET /v1/audit/events?limit=`, `GET /v1/cases`, `GET /v1/cases/:id`, `POST /v1/cases/:id/actions`, `GET /v1/stats?range=week\|month`, `GET /v1/audit/verify`, `GET /v1/audit/anchors` |
 
 Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ## Done
+
+### Step 6: Watchtower — 2026-12-20
+- Branch: `feat/watchtower`
+- PR: https://github.com/redcode333/Hussh/pull/13
+- Built:
+  - React dashboard: login, Today (numbers, barcode, cases, Whispers map, new AI tools), Cases with filters, Whispers, AI tools editor, Audit log with verify and anchors, Policies, Settings
+  - Served by the server from the same address; multi-stage Docker build; Vite proxy in development
+  - Server: enrolment code, laptop count and teams, first-seen AI tools (unlisted sites are added as unknown), case team and trigger, furthest progress per asset, recent audit rows; an investigation needs a reason
+  - Island: an unlisted AI site is reported with its address, and stays "unknown" after the server lists it
+  - Tests run the components and the API client against a real server
+- Decisions:
+  - No names or organisation name from the design: the server does not have them. The sidebar shows the laptop count and "admin".
+  - Buttons say what happens: "Request key rotation", not "Rotate", because Hussh only records it.
+  - Investigation details live only in the open case and are gone when it is closed.
 
 ### Island polish — 2026-12-20
 - Branch: `fix/island-polish`
@@ -265,12 +292,22 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 - One shared enrolment code and no way to revoke a device. "Identity" on investigation is the device name it registered.
 - The raw-data check is only as good as the engine: what the engine misses is stored.
 - Whispers does not re-check old events when an asset is added, and shared pieces never expire. Name patterns match only the masked preview.
-- The policy's `whispersThreshold` and `holdUnknownTools` are not editable anywhere but the API.
+- Assets can only be added through `PUT /v1/assets` or the seed; Watchtower shows them but does not edit them.
+- A new AI tool is listed only when the laptop knows its address: Chrome or Edge on Windows, or macOS.
 - No database migrations, no TLS (put a proxy in front, which also changes what rate limits see), no `/judge`.
 - Trust registry entries are unverified: every term is "unknown".
 
+## Known gaps / limits (Watchtower)
+- One admin password, no user accounts: the audit log does not say which admin acted.
+- Panels reload every 30 seconds; nothing is pushed.
+- The sidebar verifies the whole audit chain on each reload, and the case and stats endpoints read every event. Fine for a demo, slow with many thousands.
+- Saving the trust registry replaces it: a tool the server added while the page was open is dropped until it is seen again.
+- "Export for audit" downloads the case as JSON; there is no signed export.
+- A wrong field in a form is reported by the server's field name.
+- Checked in Edge at 1440, 1280 and 1024 wide; not in Firefox or Safari.
+
 ## Known gaps / limits (engine)
-- The Watchtower app and the agent hook do not exist yet.
+- The agent hook does not exist yet.
 - Missed: card numbers glued to letters; all-hex secrets with no keyword within 20 characters; unquoted passwords containing spaces or quotes; names and postal addresses; company terms longer than 3 words.
 - False alarms possible: four-part versions without "v" or "version" before them read as IPs; a digest written near "key" or "api" (such as a commit hash in an `/api/` URL) read as a secret.
 - Anyone who has the company list and its salt can test guesses against it (salted SHA-256 and the Bloom filter are both fast to compute).

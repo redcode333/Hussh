@@ -11,12 +11,15 @@ import { writePolicy } from '../services/policy.ts';
 import { trustEntries } from '../services/trust-seed.ts';
 import { actionSchema, assetSchema, policySchema, trustSchema } from '../services/schemas.ts';
 import { stats } from '../services/stats.ts';
-import { saveAsset } from '../services/whispers.ts';
+import { recentLog } from '../services/log.ts';
+import { newTools } from '../services/tools.ts';
+import { listAssets, saveAsset } from '../services/whispers.ts';
 import { refuseRawData } from './guarded.ts';
 
 const loginSchema = z.strictObject({ password: z.string().min(1).max(200) });
 const casesQuery = z.object({ status: z.enum(['open', 'watching', 'closed']).optional() });
 const statsQuery = z.object({ range: z.enum(['week', 'month']).default('week') });
+const logQuery = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });
 const idParams = z.object({ id: z.uuid() });
 
 export function adminRoutes(app: FastifyInstance, { ctx, config, sessions, limits }: Deps): void {
@@ -66,15 +69,16 @@ export function adminRoutes(app: FastifyInstance, { ctx, config, sessions, limit
     }),
   );
 
-  app.get('/v1/assets', admin, async () => ({
-    assets: (await db.select().from(t.assets)).map((a) => ({
-      name: a.name,
-      criticality: a.criticality,
-      pieces: (JSON.parse(a.pieces) as { name: string; kind: string; pattern?: string }[]).map(
-        ({ name, kind, pattern }) => ({ name, kind, pattern }),
-      ),
-    })),
-  }));
+  app.get('/v1/assets', admin, async () => ({ assets: await listAssets(ctx) }));
+  app.get('/v1/tools/new', admin, async () => ({ tools: await newTools(ctx) }));
+  app.get('/v1/org', admin, async () => {
+    const devices = await db.select().from(t.devices);
+    return { devices: devices.length, teams: [...new Set(devices.map((d) => d.team).filter(Boolean))].sort() };
+  });
+  app.get('/v1/admin/enrolment', admin, async (_request, reply) => {
+    reply.header('cache-control', 'no-store');
+    return { code: config.ENROLMENT_CODE };
+  });
   app.put('/v1/assets', admin, async (request) =>
     change(request, 'assets', assetSchema, async (asset) => {
       await saveAsset(ctx, asset);
@@ -99,5 +103,6 @@ export function adminRoutes(app: FastifyInstance, { ctx, config, sessions, limit
 
   app.get('/v1/stats', admin, async (request) => stats(ctx, parse(statsQuery, request.query).range));
   app.get('/v1/audit/verify', admin, async () => ctx.lock(() => verify(ctx.store, ctx.anchorPath)));
+  app.get('/v1/audit/events', admin, async (request) => ({ events: await recentLog(ctx, parse(logQuery, request.query).limit) }));
   app.get('/v1/audit/anchors', admin, async () => ({ anchors: await readAnchors(ctx.anchorPath) }));
 }

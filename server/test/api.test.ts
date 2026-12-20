@@ -106,7 +106,7 @@ describe(`cases and stats (${dialect})`, () => {
     const opened = await server.admin('GET', `/v1/cases/${found.id}`);
     expect(opened.json().timeline).toHaveLength(7);
     expect(detail + opened.body).not.toContain('DEMO-asha-laptop');
-    const investigation = await server.admin('POST', `/v1/cases/${found.id}/actions`, { action: 'open-investigation' });
+    const investigation = await server.admin('POST', `/v1/cases/${found.id}/actions`, { action: 'open-investigation', note: 'DEMO: follow up' });
     expect(investigation.json().identity.devices).toMatchObject([{ name: 'DEMO-asha-laptop' }]);
     expect((await server.admin('GET', '/v1/cases/00000000-0000-4000-8000-000000000000')).statusCode).toBe(404);
   });

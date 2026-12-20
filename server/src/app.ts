@@ -1,5 +1,8 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
+import serveStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { Sessions } from './auth.ts';
 import type { Config } from './config.ts';
@@ -25,6 +28,10 @@ export interface Deps {
   sessions: Sessions;
   limits: Limits;
 }
+
+/** The dashboard runs only its own scripts and talks only to this server. */
+const CONTENT_POLICY =
+  "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
 export async function buildApp(
   config: Config,
@@ -62,6 +69,15 @@ export async function buildApp(
   });
   deviceRoutes(app, deps);
   adminRoutes(app, deps);
+  if (existsSync(config.WATCHTOWER_DIR)) {
+    await app.register(serveStatic, {
+      root: resolve(config.WATCHTOWER_DIR),
+      setHeaders: (reply) => {
+        reply.header('content-security-policy', CONTENT_POLICY);
+        reply.header('x-content-type-options', 'nosniff');
+      },
+    });
+  }
   app.addHook('onClose', () => store.close());
   return { app, ctx };
 }

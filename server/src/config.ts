@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 const weak = (key: string): boolean => new Set(key).size < 12 || /change.?me|example|password|secret/i.test(key);
@@ -12,6 +13,8 @@ const schema = z.object({
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().default(8080),
   COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
+  /** The built Watchtower, served if the folder exists. */
+  WATCHTOWER_DIR: z.string().default(fileURLToPath(new URL('../../apps/watchtower/dist', import.meta.url))),
 });
 
 export type Config = z.infer<typeof schema>;

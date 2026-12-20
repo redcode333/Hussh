@@ -65,3 +65,18 @@ describe('how often to look', () => {
     expect(pollMs(false)).toBe(300);
   });
 });
+
+describe('a site nobody has checked', () => {
+  const tab = { name: 'Google Chrome', path: 'C:\\x\\chrome.exe', title: 'DEMO chat - Google Chrome', url: 'https://pdf.demo-tool.example.test' };
+
+  it('is reported with its address, so that it shows up as a new tool', () => {
+    expect(classify(tab, [])).toMatchObject({ key: 'unknown', domain: 'pdf.demo-tool.example.test' });
+  });
+
+  it('stays unknown after the server has listed it as unknown', () => {
+    const listed = [{ match: 'pdf.demo-tool.example.test', name: 'pdf.demo-tool.example.test', accountType: 'unknown' as const, exposure: 1 as const, source: 'seen on a laptop' }];
+    expect(classify(tab, listed)).toMatchObject({ key: 'unknown', domain: 'pdf.demo-tool.example.test' });
+    expect(classify({ ...tab, title: 'Upload - Google Chrome' }, listed)).toMatchObject({ key: 'unknown' });
+    expect(classify(tab, [{ ...listed[0]!, accountType: 'company', exposure: 0.4 }])).toMatchObject({ key: 'pdf.demo-tool.example.test', exposure: 0.4 });
+  });
+});
