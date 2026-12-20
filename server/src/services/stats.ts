@@ -1,0 +1,32 @@
+import { eq } from 'drizzle-orm';
+import type { Context } from './context.ts';
+import type { EventInput } from './schemas.ts';
+
+const DAYS = { week: 7, month: 30 } as const;
+
+/**
+ * exposure: the average risk that actually reached AI tools, counting an allowed
+ * event at its score and a cleaned, held or blocked one as 0. delta compares it
+ * with the period before.
+ */
+export async function stats({ store: { db, t } }: Context, range: keyof typeof DAYS, now = Date.now()) {
+  const span = DAYS[range] * 86_400_000;
+  const rows = await db.select().from(t.events).where(eq(t.events.type, 'event'));
+  const events = rows.map((r) => JSON.parse(r.payload) as EventInput);
+  const between = (from: number, to: number) => events.filter((e) => Date.parse(e.ts) > from && Date.parse(e.ts) <= to);
+  const exposure = (list: EventInput[]) =>
+    list.length ? Math.round(list.reduce((sum, e) => sum + (e.action === 'allowed' ? e.score : 0), 0) / list.length) : 0;
+
+  const current = between(now - span, now);
+  const previous = between(now - 2 * span, now - span);
+  const count = (action: EventInput['action']) => current.filter((e) => e.action === action).length;
+  return {
+    exposure: exposure(current),
+    total: current.length,
+    allowed: count('allowed'),
+    cleaned: count('cleaned'),
+    held: count('held'),
+    blocked: count('blocked'),
+    delta: exposure(current) - exposure(previous),
+  };
+}
