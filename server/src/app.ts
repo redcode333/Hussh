@@ -10,6 +10,7 @@ import { openStore } from './db/open.ts';
 import { HttpError } from './http.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { deviceRoutes } from './routes/device.ts';
+import { judgeRoutes } from './routes/judge.ts';
 import { createContext, type Context } from './services/context.ts';
 
 export interface Limits {
@@ -17,16 +18,19 @@ export interface Limits {
   login: number;
   register: number;
   events: number;
+  /** Questions to the model, for the whole organisation. */
+  judge: number;
 }
 
 /** Requests per minute, per address. */
-export const DEFAULT_LIMITS: Limits = { global: 300, login: 5, register: 10, events: 120 };
+export const DEFAULT_LIMITS: Limits = { global: 300, login: 5, register: 10, events: 120, judge: 60 };
 
 export interface Deps {
   ctx: Context;
   config: Config;
   sessions: Sessions;
   limits: Limits;
+  judge: { timeoutMs?: number };
 }
 
 /** The dashboard runs only its own scripts and talks only to this server. */
@@ -35,7 +39,7 @@ const CONTENT_POLICY =
 
 export async function buildApp(
   config: Config,
-  options: { limits?: Partial<Limits>; schema?: string } = {},
+  options: { limits?: Partial<Limits>; schema?: string; judge?: Deps['judge'] } = {},
 ): Promise<{ app: FastifyInstance; ctx: Context }> {
   const store = await openStore({ databaseUrl: config.DATABASE_URL, sqlitePath: config.SQLITE_PATH, schema: options.schema });
   let ctx: Context;
@@ -62,13 +66,14 @@ export async function buildApp(
   });
   app.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: 'Not found', code: 'not_found' }));
 
-  const deps: Deps = { ctx, config, sessions: new Sessions(), limits };
+  const deps: Deps = { ctx, config, sessions: new Sessions(), limits, judge: options.judge ?? {} };
   app.get('/healthz', async () => {
     await store.raw('SELECT 1');
     return { ok: true };
   });
   deviceRoutes(app, deps);
   adminRoutes(app, deps);
+  judgeRoutes(app, deps);
   if (existsSync(config.WATCHTOWER_DIR)) {
     await app.register(serveStatic, {
       root: resolve(config.WATCHTOWER_DIR),
