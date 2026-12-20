@@ -20,7 +20,7 @@ No app can be started yet.
 
 ### Repo setup — 2026-12-20
 - Branch: `chore/setup`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/1
 - Built:
   - npm workspaces: `packages/engine`, `server`, `apps/island`, `apps/watchtower`, `hooks`, `fixtures`
   - Strict `tsconfig.base.json`, root vitest and eslint config, `.editorconfig`, `.nvmrc`
