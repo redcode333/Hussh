@@ -77,6 +77,7 @@ async function views({ store: { db, t } }: Context, rows: (typeof t.cases.$infer
       team: devices.find((d) => d.pseudonym === row.pseudonym)?.team ?? '',
       trigger,
       eventKind: last?.kind ?? 'paste',
+      account: last?.destination?.accountType ?? 'unknown',
       findingTypes: [...new Set(own.flatMap((e) => (e.findings ?? []).map((f) => f.type)))],
     };
   });

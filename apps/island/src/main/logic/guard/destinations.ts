@@ -76,12 +76,18 @@ export function classify(window: ForegroundWindow, trust: readonly TrustEntry[],
     return { key: 'company', name: tool_.name, domain, accountType: entry?.accountType ?? 'company', exposure: entry?.exposure ?? 0.4 };
   };
 
+  /** A registry entry that is not one of the built-in tools. Unchecked, it is still unknown. */
+  const fromRegistry = (entry: TrustEntry): Dest => {
+    const dest = listed(entry.match, entry.name, [entry.match]);
+    return entry.accountType === 'unknown' ? { ...dest, key: 'unknown' } : dest;
+  };
+
   if (host) {
     if (company && under(host, hostOf(company.url))) return companyDest(company);
     const known = BUILT_IN.find((t) => t.domains.some((d) => under(host, d)));
     if (known) return listed(known.key, known.name, known.domains);
     const added = trust.find((t) => under(host, t.match));
-    if (added) return listed(added.match, added.name, [added.match]);
+    if (added) return fromRegistry(added);
   }
 
   if (!names.some((n) => BROWSERS.test(n))) {
@@ -94,9 +100,9 @@ export function classify(window: ForegroundWindow, trust: readonly TrustEntry[],
   const known = BUILT_IN.find((t) => t.title.test(title));
   if (known) return listed(known.key, known.name, known.domains);
   const added = trust.find((t) => word(t.name).test(title));
-  if (added) return listed(added.match, added.name, [added.match]);
+  if (added) return fromRegistry(added);
   if (AI_WORDS.some((w) => w.test(title))) {
-    return { key: 'unknown', name: 'Unknown AI tool', domain: '', accountType: 'unknown', exposure: 1 };
+    return { key: 'unknown', name: 'Unknown AI tool', domain: host, accountType: 'unknown', exposure: 1 };
   }
   return null;
 }
