@@ -21,7 +21,7 @@ const LABELS: Record<FindingType, string> = {
   'slack-token': 'KEY', 'google-api-key': 'KEY', 'openai-key': 'KEY', 'anthropic-key': 'KEY', jwt: 'KEY',
   'connection-string': 'CONNECTION', 'secret-assignment': 'SECRET', 'high-entropy': 'SECRET',
   email: 'EMAIL', phone: 'PHONE', card: 'CARD', pan: 'PAN', aadhaar: 'AADHAAR', ifsc: 'IFSC',
-  ipv4: 'IP', 'internal-host': 'HOST', codename: 'NAME', 'env-block': 'ENV', 'code-block': 'CODE',
+  ipv4: 'IP', 'internal-host': 'HOST', codename: 'NAME', 'table-name': 'TABLE', 'api-path': 'PATH', 'graphql-type': 'TYPE', 'env-block': 'ENV', 'code-block': 'CODE',
 };
 
 export const createMaskSession = (): MaskSession => ({ vault: {}, placeholders: new Map(), counts: new Map() });
@@ -40,7 +40,7 @@ function placeholderFor(value: string, type: FindingType, text: string, session:
   return placeholder;
 }
 
-/** Replace findings with placeholders. Code and .env blocks are left readable. */
+/** Replace findings with placeholders. Code blocks and structure names are left readable. */
 export function mask(text: string, findings: readonly Finding[], session: MaskSession = createMaskSession()): Masked {
   let out = '';
   let last = 0;

@@ -1,4 +1,4 @@
-import { isBlock, type Finding, type FindingType, type Severity } from './types.ts';
+import { isContext, type Finding, type FindingType, type Severity } from './types.ts';
 
 const RANK: Record<Severity, number> = { critical: 3, high: 2, medium: 1, low: 0 };
 
@@ -19,7 +19,7 @@ const compare = (a: Finding, b: Finding): number =>
  * them so that masking never leaves part of a match behind.
  */
 export function resolveOverlaps(findings: readonly Finding[], text: string): Finding[] {
-  const sorted = findings.filter((f) => !isBlock(f.type)).sort((a, b) => a.start - b.start);
+  const sorted = findings.filter((f) => !isContext(f.type)).sort((a, b) => a.start - b.start);
   const groups: { start: number; end: number; best: Finding }[] = [];
   for (const finding of sorted) {
     const group = groups.at(-1);
