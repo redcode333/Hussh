@@ -27,7 +27,7 @@ No app can be started yet.
 
 ### Structure names — 2026-12-20
 - Branch: `feat/engine-structure`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/6
 - Built:
   - `table-name` (CREATE TABLE, SELECT ... FROM, JOIN, INSERT INTO, UPDATE ... SET, DELETE FROM), `api-path` (`/api/...`, `/v1/...`), `graphql-type`
   - Severity low; ids in paths become `:id` in `canonical`
