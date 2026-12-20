@@ -94,6 +94,16 @@ describe('today', () => {
     expect((await web.server.admin('GET', '/v1/policy')).json().holdUnknownTools).toBe(true);
   });
 
+  it('can block coding agents on laptops where Hussh is not running', async () => {
+    await signIn('#/policies');
+    const toggle = await screen.findByRole('switch', { name: 'Block coding agents when Hussh is not running' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(toggle);
+    click('Save policy');
+    await screen.findByText(/Saved\. Laptops pick it up/);
+    expect((await web.server.admin('GET', '/v1/policy')).json().failClosed).toBe(true);
+  });
+
   it('shows an error with a way to try again when a panel cannot load', async () => {
     await signIn();
     await region('Cases').findByText('payment-engine is almost fully described');

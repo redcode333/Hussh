@@ -37,6 +37,12 @@ const fileSchema = z.strictObject({
   counts: z.record(findingType, z.number().int().min(1).max(10_000_000)),
 });
 
+/** A coding agent's tool call. Never its input: only which tool, and counts of what was found. */
+const agentSchema = z.strictObject({
+  tool: z.string().regex(/^[\w.:-]{1,80}$/),
+  counts: z.record(findingType, z.number().int().min(1).max(10_000_000)),
+});
+
 export const eventSchema = z.strictObject({
   kind: z.enum(['paste', 'file', 'agent', 'exception']),
   destination: z.strictObject({ app: short, domain: z.string().max(200), accountType: z.enum(['company', 'consumer', 'personal', 'unknown']) }),
@@ -53,8 +59,9 @@ export const eventSchema = z.strictObject({
   judge: z.array(z.strictObject({ category: judgeCategory, confidence })).max(10).optional(),
   reason: z.string().max(500).optional(),
   file: fileSchema.optional(),
+  agent: agentSchema.optional(),
   ts: z.iso.datetime(),
-}).refine((e) => !e.file || (e.kind === 'file' && (e.action === 'cleaned' || e.action === 'allowed')), {
+}).refine((e) => !e.agent || e.kind === 'agent', { path: ['agent'], message: 'only for a coding agent' }).refine((e) => !e.file || (e.kind === 'file' && (e.action === 'cleaned' || e.action === 'allowed')), {
   path: ['file'], message: 'only for a cleaned file',
 });
 
@@ -69,6 +76,8 @@ export const policySchema = z.strictObject({
   bands,
   whispersThreshold: threshold,
   holdUnknownTools: z.boolean(),
+  /** Coding agents are stopped while Hussh is not running on the laptop. */
+  failClosed: z.boolean().optional(),
   companyTool: companyTool.optional(),
   teams: z.record(z.string().max(100), z.strictObject({
     bands: bands.optional(), whispersThreshold: threshold.optional(), holdUnknownTools: z.boolean().optional(),
