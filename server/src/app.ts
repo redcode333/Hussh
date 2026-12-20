@@ -54,7 +54,7 @@ export async function buildApp(
   }
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
   // Request bodies are never logged.
-  const app = Fastify({ logger: false, bodyLimit: 256 * 1024 });
+  const app = Fastify({ logger: false, bodyLimit: 256 * 1024, trustProxy: config.TRUST_PROXY === 'true' });
   await app.register(cookie);
   await app.register(rateLimit, { max: limits.global, timeWindow: '1 minute' });
 

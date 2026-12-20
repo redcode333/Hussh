@@ -1,6 +1,6 @@
 {
   "name": "@hussh/server",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -8,7 +8,7 @@
     "@fastify/cookie": "^11.1.6",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
-    "@hussh/engine": "^0.0.0",
+    "@hussh/engine": "^0.1.0",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
