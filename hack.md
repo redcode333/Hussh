@@ -3,6 +3,9 @@
 ## Status
 Merged: repo setup (chore/setup). Next: step 1, `packages/engine` (feat/engine).
 
+## Push rule
+No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
+
 ## How to run
 Node 22 (`.nvmrc`).
 
