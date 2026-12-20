@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine (feat/engine), engine gap fixes, faster company words (perf/company-words), structure names (feat/engine-structure), auth detection (fix/engine-auth). Next: step 2, server (feat/server).
+Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server). Next: step 3, island UI.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -9,21 +9,74 @@ No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash mes
 Never commit to main. Every change, including docs, goes through a branch and a PR.
 
 ## How to run
-Node 22 (`.nvmrc`; 22.18 or later to import the engine without a bundler).
+Node 22.18 or later (`.nvmrc`).
 
 ```
 npm install
-npm test                                   # all tests, including the benchmark
-npx vitest run packages/engine             # engine tests only
-npx vitest run benchmark --disableConsoleIntercept   # print scan times
+npm test                        # engine, repo and server tests (server on SQLite)
+TEST_DATABASE_URL=postgres://user:pass@localhost:5432/db npx vitest run server   # server on Postgres
 npm run typecheck
 npm run lint
-npm run build                              # does nothing yet: no build scripts
+npm run build                   # does nothing yet: no build scripts
 ```
 
-No app can be started yet.
+Server, SQLite:
+```
+cp server/.env.example server/.env          # fill it in
+npm run hash-password -w server             # value for ADMIN_PASSWORD_HASH
+npm run seed -w server                      # optional demo data, empty database only
+npm start -w server                         # http://127.0.0.1:8080
+```
+
+Server and Postgres in Docker (set POSTGRES_PASSWORD too):
+```
+docker compose --env-file server/.env up --build
+docker compose --env-file server/.env exec server node ../fixtures/seed.ts
+```
+
+No app UI can be started yet.
+
+## Server environment variables
+| Name | Needed | Meaning |
+|---|---|---|
+| SERVER_MASTER_KEY | yes | 32+ random characters; seals the HMAC key |
+| ADMIN_PASSWORD_HASH | yes | bcrypt hash |
+| ENROLMENT_CODE | yes | 12+ characters; laptops register with it |
+| DATABASE_URL | no | Postgres; SQLite if empty |
+| SQLITE_PATH | no | default `./hussh.db` |
+| HOST, PORT | no | default 127.0.0.1, 8080 |
+| COOKIE_SECURE | no | default true; false only for plain http |
+| POSTGRES_PASSWORD | compose | letters and digits |
+
+## Endpoints
+Errors are `{error, code}`.
+
+| Who | Endpoint |
+|---|---|
+| anyone | `GET /healthz`, `POST /v1/devices/register`, `POST /v1/admin/login` |
+| device (bearer) | `POST /v1/events`, `GET /v1/policy` |
+| admin (cookie, `x-csrf-token` on changes) | `GET /v1/admin/session`, `POST /v1/admin/logout`, `GET /v1/policy`, `PUT /v1/policy`, `GET/PUT /v1/trust`, `GET/PUT /v1/assets`, `GET /v1/cases`, `GET /v1/cases/:id`, `POST /v1/cases/:id/actions`, `GET /v1/stats?range=week\|month`, `GET /v1/audit/verify` |
+
+Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ## Done
+
+### Step 2: server — 2026-12-20
+- Branch: `feat/server`
+- PR: PR_LINK
+- Built:
+  - Fastify + Drizzle server; SQLite or Postgres; Dockerfile, `docker-compose.yml`, `.env.example`
+  - Raw-data check on incoming payloads (422 and an audit row without the data)
+  - HMAC fingerprints, hash-chained append-only events, Whispers, cases, policy, trust registry, stats, admin and device auth
+  - Demo seed (`fixtures/seed.ts`): 3 assets, 50 events, 4 cases
+  - CI: tests on SQLite and Postgres, and a Docker Compose start with seed
+- Decisions:
+  - Added beyond the spec: `GET/PUT /v1/assets` (nothing else could create assets), an optional `team` at registration, admin session endpoints.
+  - `POST /v1/events` replies only with id and sequence number, so it cannot be used to test fingerprint guesses.
+  - Whispers counts what reached the AI tool: everything when allowed, only unmasked structure names when cleaned, nothing when held or blocked. M = shared/total x 50, 75 or 95 for criticality 1, 2, 3.
+  - A held, blocked or exception event opens a case. Actions set the case to watching, closed or open.
+  - Stats `exposure` is the average score that reached AI tools (only allowed events count above 0).
+  - Server code runs as TypeScript through Node type stripping; there is no build step.
 
 ### Auth detection — 2026-12-20
 - Branch: `fix/engine-auth`
@@ -101,8 +154,20 @@ No app can be started yet.
 - Double encoding, base64 wrapped over lines, ROT13, reversal, encryption
 - Digits written as words, or split by `/`, `_` or letters
 
-## Known gaps / limits
-- No apps yet. Every workspace except `packages/engine` is empty.
+## Known gaps / limits (server)
+- Fingerprints can be guessed by whoever controls the running server, or has a database copy plus the master key (accepted). Every enrolled laptop knows the salt.
+- Case actions (rotate key, nudge, approve) are recorded only. Nothing is sent to the laptop.
+- The audit chain has no outside anchor: someone with full database access can rewrite all of it.
+- One server instance only: admin sessions, rate limits and the write lock are in memory.
+- One shared enrolment code, no way to revoke a device, and a device can send any pseudonym. "Identity" on investigation is the device name it registered.
+- The raw-data check is only as good as the engine: what the engine misses is stored.
+- Whispers does not re-check old events when an asset is added, and shared pieces never expire. Name patterns match only the masked preview.
+- Policy bands are served but the engine's `score()` still uses fixed bands.
+- No database migrations, no TLS (put a proxy in front, which also changes what rate limits see), no `/judge`.
+- Trust registry entries are unverified: every term is "unknown".
+
+## Known gaps / limits (engine)
+- The island and Watchtower apps and the agent hook do not exist yet.
 - Missed: card numbers glued to letters; all-hex secrets with no keyword within 20 characters; unquoted passwords containing spaces or quotes; names and postal addresses; company terms longer than 3 words.
 - False alarms possible: four-part versions without "v" or "version" before them read as IPs; a digest written near "key" or "api" (such as a commit hash in an `/api/` URL) read as a secret.
 - Anyone who has the company list and its salt can test guesses against it (salted SHA-256 and the Bloom filter are both fast to compute).
@@ -115,11 +180,6 @@ No app can be started yet.
 - CI does not run build.
 
 ## Next
-Step 2 on `feat/server`: events, audit chain, Whispers. Requirements already set:
-- Never fingerprint low-entropy values (phones, emails, single words, card numbers). Whispers fingerprints only secrets, hostnames and schema, table and endpoint names.
-- Fingerprints are HMAC-SHA256 with a per-org key generated at setup, stored encrypted with `SERVER_MASTER_KEY`.
-- The laptop sends a salted SHA-256 for secrets, hostnames and structure names only (never phones, emails, cards, single words).
-- A test that a database dump without the master key cannot match a known hostname.
-- Whispers assets are defined by structure pieces: tables, endpoints, hosts, auth files.
-
-For the island step: call `warmUp()` at start-up.
+Step 3 on `feat/island-ui`: the island UI driven by the real engine, with sample inputs from `fixtures/`.
+- Call `warmUp()` at start-up.
+- Get `fingerprintSalt` and policy from `GET /v1/policy`; map trust `yes/no/unknown` to the engine's destination.
