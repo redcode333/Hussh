@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App.tsx';
 import { createApi } from '../src/api.ts';
+import { fakeLlm, GOOD_KEY, type FakeLlm } from '../../../server/test/fake-llm.ts';
 import { PASSWORD, serve, story } from './server.ts';
 
 let web: Awaited<ReturnType<typeof serve>>;
@@ -162,13 +163,84 @@ describe('the other pages', () => {
     });
   });
 
-  it('shows the enrolment code and no fake judge form', async () => {
+  it('shows the enrolment code', async () => {
     await signIn('#/settings');
     await screen.findByText('demo-enrolment-code');
-    const judge = region('LLM judge');
-    expect(judge.getByText('Coming in the next step')).toBeTruthy();
-    expect(judge.queryByRole('textbox')).toBeNull();
     await go(/Whispers/);
     await screen.findByText(/one, two, three, four, five/);
+  });
+});
+
+describe('LLM judge settings', () => {
+  let llm: FakeLlm;
+  beforeEach(async () => {
+    llm = await fakeLlm();
+  });
+  afterEach(async () => {
+    await llm.stop();
+  });
+
+  const form = () => region('LLM judge');
+  const field = (label: RegExp | string) => form().getByLabelText(label) as HTMLInputElement;
+  const open = async () => {
+    await signIn('#/settings');
+    await screen.findByLabelText('Provider');
+  };
+  const saveForm = async () => {
+    click('Save judge', form());
+    await form().findByText('Saved.');
+  };
+
+  it('offers Gemini first, with the defaults shown and nothing on', async () => {
+    await open();
+    expect([...(field('Provider') as unknown as HTMLSelectElement).options].map((o) => o.text))
+      .toEqual(['Google Gemini', 'OpenAI-compatible (Groq, OpenRouter, LM Studio)', 'Anthropic', 'Ollama']);
+    expect(field('Model').placeholder).toBe('gemini-flash-latest');
+    expect(field('API key').type).toBe('password');
+    expect(field('API key').placeholder).toBe('Not set');
+    expect(form().getByRole('switch', { name: 'Enabled' }).getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('saves the key, never shows it again, and tests the connection', async () => {
+    await open();
+    type('Base URL', llm.url);
+    type('API key', GOOD_KEY);
+    fireEvent.click(form().getByRole('switch', { name: 'Enabled' }));
+    expect((form().getByRole('button', { name: 'Test connection' }) as HTMLButtonElement).disabled).toBe(true);
+    await saveForm();
+    expect(field('API key').value).toBe('');
+    expect(field('API key').placeholder).toContain('••••wxyz');
+    expect(document.body.innerHTML).not.toContain(GOOD_KEY);
+    click('Test connection', form());
+    await form().findByText(/^Connected: gemini-flash-latest answered in \d+ ms/);
+    expect((await web.server.admin('GET', '/v1/settings/judge')).json()).toMatchObject({ enabled: true, apiKey: 'set' });
+  });
+
+  it('shows the exact error', async () => {
+    await open();
+    type('Base URL', llm.url);
+    type('API key', GOOD_KEY);
+    await saveForm();
+    llm.state.mode = 'wrong-key';
+    click('Test connection', form());
+    expect((await form().findByRole('alert')).textContent).toBe('Bad API key: Invalid API key: [key]');
+  });
+
+  it('warns that a new provider needs its key again, and removes a key on request', async () => {
+    await open();
+    type('API key', GOOD_KEY);
+    await saveForm();
+    fireEvent.change(field('Provider'), { target: { value: 'anthropic' } });
+    expect(field('Model').placeholder).toBe('claude-opus-5-5');
+    expect(form().getByText(/needs its key typed again/)).toBeTruthy();
+    fireEvent.change(field('Provider'), { target: { value: 'gemini' } });
+    click('Remove key', form());
+    await form().findByPlaceholderText('Not set');
+  });
+
+  it('asks Ollama for no key', async () => {
+    await open();
+    fireEvent.change(field('Provider'), { target: { value: 'ollama' } });
+    expect(form().queryByLabelText('API key')).toBeNull();
   });
 });
