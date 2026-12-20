@@ -83,7 +83,7 @@ SVGs: `assets/owl-{calm,alert,shush,happy,worried}.svg` (viewBox 0 0 100 100).
 ```
 item severity: critical 95 · high 75 · medium 50 · low 20
 base   = highest visible item + 5 × (each other visible item ≥ 75), max 100
-nothing visible → 12
+nothing visible → 0
 bands: ≥80 blocked · 51–79 needs cleaning · 26–50 warning · <26 safe
 ```
 The full formula (with tool exposure and Whispers) is in `../CLAUDE.md`.

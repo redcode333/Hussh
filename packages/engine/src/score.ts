@@ -1,11 +1,15 @@
 import type { Finding, FindingType, Severity } from './types.ts';
 
+/** 0.4 company tool with no training, 0.7 consumer account with opt-out, 1 personal or unknown. */
+export type Exposure = 0.4 | 0.7 | 1;
+
 /** Trust registry entry for the AI tool being pasted into. */
 export interface Destination {
   trainsOnInputs: boolean;
   /** Free text, e.g. "30 days". Shown in reasons, not used in the score. */
   retention: string;
   accountType: 'company' | 'consumer' | 'personal' | 'unknown';
+  exposure: Exposure;
 }
 
 export type Band = 'allow' | 'warn' | 'clean' | 'hold';
@@ -38,14 +42,10 @@ const CREDENTIALS = new Set<FindingType>([
 /** A credential rated critical is treated as live. */
 const isLiveCredential = (f: Finding): boolean => f.severity === 'critical' && CREDENTIALS.has(f.type);
 
-function exposure(d?: Destination): { factor: number; reason: string } {
-  if (d?.accountType === 'company' && !d.trainsOnInputs) {
-    return { factor: 0.4, reason: `Company tool that does not train on inputs (keeps data: ${d.retention})` };
-  }
-  if (d?.accountType === 'consumer' && !d.trainsOnInputs) {
-    return { factor: 0.7, reason: `Consumer account with training turned off (keeps data: ${d.retention})` };
-  }
-  return { factor: 1, reason: 'Personal or unknown tool, which may train on what you paste' };
+function exposureReason(d?: Destination): string {
+  if (d?.exposure === 0.4) return `Company tool that does not train on inputs (keeps data: ${d.retention})`;
+  if (d?.exposure === 0.7) return `Consumer account with training turned off (keeps data: ${d.retention})`;
+  return 'Personal or unknown tool, which may train on what you paste';
 }
 
 const bandFor = (score: number): Band =>
@@ -68,8 +68,8 @@ export function score(findings: readonly Finding[], destination?: Destination, o
   const others = worst >= 75 ? serious - 1 : 0;
   const base = Math.min(100, worst + 5 * others);
 
-  const { factor, reason } = exposure(destination);
-  const reasons = findings.length > 0 ? [...contents(findings), reason] : ['Nothing sensitive found'];
+  const factor = destination?.exposure ?? 1;
+  const reasons = findings.length > 0 ? [...contents(findings), exposureReason(destination)] : ['Nothing sensitive found'];
   let total = Math.round((base * Math.round(factor * 10)) / 10);
 
   const whispers = options.whispers ?? 0;

@@ -1,3 +1,4 @@
+import { foldLookalikes } from './lookalikes.ts';
 import type { Source } from './types.ts';
 
 /** A rewritten copy of the input, with each character mapped to an original span. */
@@ -47,7 +48,7 @@ function clean(input: string): View {
     if (!ZERO_WIDTH.test(char)) append(view, out, char.normalize('NFKC'), i, i + char.length);
     i += char.length;
   }
-  view.text = out.join('');
+  view.text = foldLookalikes(out.join(''));
   return view;
 }
 

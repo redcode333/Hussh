@@ -3,5 +3,6 @@ export type { CompanyList } from './detectors/company.ts';
 export { fingerprint, hashTerm } from './hash.ts';
 export { createMaskSession, mask, rehydrate, type Masked, type MaskSession, type Vault } from './mask.ts';
 export { normalize, type Normalized } from './normalize.ts';
-export { score, type Band, type Destination, type Score } from './score.ts';
+export { score, type Band, type Destination, type Exposure, type Score } from './score.ts';
+export { warmUp, warmUpSample } from './warm-up.ts';
 export type { Finding, FindingType, Severity, Source } from './types.ts';
