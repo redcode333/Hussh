@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish, step 6 Watchtower (feat/watchtower). Next: step 5, drop zone.
+Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish, step 6 Watchtower (feat/watchtower), LLM judge (feat/judge). Next: drop zone, then Agent Guard, then release.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -72,6 +72,25 @@ Uses the fake key and the local page in `fixtures/`. Nothing leaves the computer
 9. Tray icon, "Pause for 15 min": the pill counts down and nothing is swapped.
 10. Real site (needs an account, sends only `[KEY_1]`): in Chrome or Edge open an existing conversation on chatgpt.com whose tab is named after the chat. Copy the key in Notepad, click into the message box: the island says "ChatGPT is in front", Ctrl+V shows `[KEY_1]`. Delete it without sending.
 
+## Manual check: LLM judge with a real key
+Not done yet: no real provider key has been used. All tests run against a local fake provider.
+
+In Watchtower: Settings, LLM judge, provider "Google Gemini", paste the key, switch Enabled on, "Save judge", "Test connection".
+
+Or from Git Bash, with the server on port 8080. The key is typed at a prompt, never read from a file, and passed on standard input so it is not in the process list:
+```
+S=http://127.0.0.1:8080
+read -rsp 'Admin password: ' ADMIN; echo
+read -rsp 'Gemini key: ' GEMINI_API_KEY; echo
+CSRF=$(printf '{"password":"%s"}' "$ADMIN" | curl -s -c jar.txt -H 'content-type: application/json' --data @- $S/v1/admin/login | sed 's/.*"csrfToken":"\([^"]*\)".*/\1/')
+printf '{"provider":"gemini","model":"","baseUrl":"","apiKey":"%s","enabled":true}' "$GEMINI_API_KEY" | curl -s -b jar.txt -X PUT -H 'content-type: application/json' -H "x-csrf-token: $CSRF" --data @- $S/v1/settings/judge; echo
+curl -s -b jar.txt -X POST -H "x-csrf-token: $CSRF" $S/v1/settings/judge/test; echo
+rm jar.txt; unset ADMIN GEMINI_API_KEY
+```
+A good key answers `{"ok":true,"model":"gemini-flash-latest","ms":...}`.
+
+Then on a connected laptop: copy an invented paragraph of over 200 characters about buying a company, paste it into the local AI page. The island should say "Looks like an acquisition".
+
 ## Server environment variables
 | Name | Needed | Meaning |
 |---|---|---|
@@ -92,12 +111,28 @@ Errors are `{error, code}`.
 | Who | Endpoint |
 |---|---|
 | anyone | `GET /healthz`, `POST /v1/devices/register`, `POST /v1/admin/login` |
-| device (bearer) | `POST /v1/events`, `GET /v1/policy`, `GET /v1/trust`, `GET /v1/notices`, `GET /v1/me/summary?since=` |
-| admin (cookie, `x-csrf-token` on changes) | `GET /v1/admin/session`, `POST /v1/admin/logout`, `GET /v1/policy`, `PUT /v1/policy`, `GET/PUT /v1/trust`, `GET/PUT /v1/assets`, `GET /v1/tools/new`, `GET /v1/org`, `GET /v1/admin/enrolment`, `GET /v1/audit/events?limit=`, `GET /v1/cases`, `GET /v1/cases/:id`, `POST /v1/cases/:id/actions`, `GET /v1/stats?range=week\|month`, `GET /v1/audit/verify`, `GET /v1/audit/anchors` |
+| device (bearer) | `POST /v1/events`, `POST /v1/judge`, `GET /v1/policy`, `GET /v1/trust`, `GET /v1/notices`, `GET /v1/me/summary?since=` |
+| admin (cookie, `x-csrf-token` on changes) | `GET /v1/admin/session`, `POST /v1/admin/logout`, `GET /v1/policy`, `PUT /v1/policy`, `GET/PUT /v1/trust`, `GET/PUT /v1/assets`, `GET /v1/tools/new`, `GET /v1/org`, `GET /v1/admin/enrolment`, `GET /v1/audit/events?limit=`, `GET /v1/cases`, `GET /v1/cases/:id`, `POST /v1/cases/:id/actions`, `GET /v1/stats?range=week\|month`, `GET /v1/audit/verify`, `GET /v1/audit/anchors`, `GET/PUT /v1/settings/judge`, `POST /v1/settings/judge/test` |
 
-Limits per minute per address: 300 overall, login 5, register 10, events 120.
+Limits per minute per address: 300 overall, login 5, register 10, events 120. The judge asks the provider at most 60 times a minute for the whole organisation; cached answers do not count.
 
 ## Done
+
+### LLM judge — 2026-12-20
+- Branch: `feat/judge`
+- PR: PR_LINK
+- Built:
+  - Server: Gemini, OpenAI-compatible, Anthropic (official SDK) and Ollama behind one call; admin settings and connection test; `POST /v1/judge` refuses unmasked text, cuts it at 6000 characters, sends it between random tags as data, and checks the answer with zod; 4 s timeout, one retry, 10 minute cache
+  - Island: after a paste into an AI tool of more than 200 characters with nothing critical or high, asks in the background; a label at 0.7 or more lifts the risk to at least 60, shows in the banner and Clipboard tab, and goes with the event
+  - Watchtower: judge form in Settings; labels in the audit log and case timeline; exposure change is amber (red from +10) when up, green when down
+  - Seed: ChatGPT and Claude in use for a month, so only the unlisted site is new
+- Decisions:
+  - Default models: `gemini-flash-latest` (an alias Google moves), `openai/gpt-oss-20b` (Groq), `claude-opus-5-5`, `llama3.2`. The model is free text.
+  - The API key is sealed with AES-256-GCM, sent only over https or to this machine, and dropped when the provider or address changes.
+  - With the default Anthropic model only: effort `low` and server-side refusal fallbacks.
+  - The paste is never delayed. Its event waits for the answer, and is sent without it if the app quits.
+  - A paste with no pattern finding is recorded only when the judge labels it.
+  - The model's reason is returned to the laptop but not stored or shown.
 
 ### Step 6: Watchtower — 2026-12-20
 - Branch: `feat/watchtower`
@@ -294,8 +329,17 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 - Whispers does not re-check old events when an asset is added, and shared pieces never expire. Name patterns match only the masked preview.
 - Assets can only be added through `PUT /v1/assets` or the seed; Watchtower shows them but does not edit them.
 - A new AI tool is listed only when the laptop knows its address: Chrome or Edge on Windows, or macOS.
-- No database migrations, no TLS (put a proxy in front, which also changes what rate limits see), no `/judge`.
+- No database migrations, no TLS (put a proxy in front, which also changes what rate limits see), the judge is off until an admin turns it on.
 - Trust registry entries are unverified: every term is "unknown".
+
+## Known gaps / limits (judge)
+- No real provider has answered yet: Gemini, Groq, OpenRouter, LM Studio, Anthropic and Ollama are tested only against a fake that answers in their shape. A fake Gemini key was rejected by Google as expected.
+- Latency with a real model is unmeasured. A model that takes over 4 s twice gives no label.
+- The label is a model's opinion: it can miss leaks and flag harmless text. Text in the paste can try to steer it; the worst outcome is no label.
+- Names of companies, people and products are not patterns, so they reach the provider as written.
+- Only pastes are judged: not files or agent requests. It does not open a case, hold or block.
+- The risk rises after the paste has already happened.
+- Where paste keys cannot be seen (not Windows), a long text is judged when the AI tool comes to the front.
 
 ## Known gaps / limits (Watchtower)
 - One admin password, no user accounts: the audit log does not say which admin acted.
@@ -318,4 +362,6 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
 
 ## Next
-Step 5: the drop zone. Accept PDF, DOCX, XLSX, CSV and code, parse locally, write a `.hussh.` cleaned copy (`CLAUDE.md`, Island app).
+1. Drop zone: accept PDF, DOCX, XLSX, CSV and code, parse locally, write a `.hussh.` cleaned copy (`CLAUDE.md`, Island app).
+2. Agent Guard: the Claude Code hook and the bridge on `127.0.0.1:47821`.
+3. Release: packaging with electron-builder for Windows and macOS.
