@@ -9,7 +9,8 @@ COPY apps/island/package.json apps/island/
 COPY apps/watchtower/package.json apps/watchtower/
 COPY hooks/package.json hooks/
 COPY fixtures/package.json fixtures/
-RUN npm ci --omit=dev --workspace server --workspace packages/engine
+# better-sqlite3 ships its Linux binary, but npm would still run node-gyp, which needs Python.
+RUN npm ci --omit=dev --ignore-scripts --workspace server --workspace packages/engine
 
 COPY packages/engine/src packages/engine/src
 COPY server/src server/src
