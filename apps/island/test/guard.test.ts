@@ -207,6 +207,16 @@ describe('clipboard guard', () => {
     expect(store.clips()).toEqual([]);
   });
 
+  it('changes nothing while a browser’s address is still being read', async () => {
+    const t = setup();
+    await t.copy(SECRET);
+    await t.focus(chatgpt);
+    await t.focus({ ...window_('chrome', 'Debug auth error - Google Chrome'), pending: true });
+    expect(t.os.clip.text).toBe('password=[SECRET_1]');
+    await t.focus(window_('chrome', 'Debug auth error - Google Chrome'));
+    expect(t.os.clip.text).toBe(SECRET);
+  });
+
   it('holds unknown tools when the policy says so, and uses the policy bands', async () => {
     const t = setup({ holdUnknownTools: true, bands: { warn: 26, clean: 51, hold: 99 } });
     await t.copy('mail demo.user@example.test');

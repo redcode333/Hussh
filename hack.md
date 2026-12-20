@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request). Next: step 5, drop zone.
+Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish. Next: step 5, drop zone.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -25,9 +25,9 @@ Island (desktop app), in development:
 npm run dev -w @hussh/island          # starts the app; the pill appears at the top of the primary screen
 npm run build -w @hussh/island
 npm start -w @hussh/island            # runs the built app
-npm run demo -w @hussh/island    # Windows, after a build: drives the app for a minute, checks 12 steps, records docs/screens/
+npm run demo -w @hussh/island    # Windows, after a build: drives the app for a minute, checks 14 steps, records docs/screens/
 ```
-- The clipboard is watched from start-up. `HUSSH_BLUR=0` turns real blur off and keeps the designed pill shape.
+- The clipboard is watched from start-up. The designed pill is the default; `HUSSH_BLUR=1` turns on system blur (square window, no morph).
 - To connect a server: tray icon, Settings, server address (`http://127.0.0.1:8080` locally) and the `ENROLMENT_CODE`. http is accepted only for this computer.
 - The app keeps `hussh.db` in Electron's user data folder: counts and scores, the server address, the sealed device token, cached rules, events waiting to be sent (masked text and hashes) and originals (encrypted, 30 minutes).
 - The first run needs the Electron binary. If `npm run dev` says it is missing: `node node_modules/electron/install.js`.
@@ -58,6 +58,7 @@ Uses the fake key and the local page in `fixtures/`. Nothing leaves the computer
 7. In the page, type `Use [KEY_1] here`, select it, Ctrl+C. The pill says "Filled back 1 value". Ctrl+V in Notepad gives the key, not the placeholder.
 8. Copy the key again, go to the page, "Paste original with a reason", type a reason, "Allow original once". Ctrl+V gives the key; the next Ctrl+V gives `[KEY_1]`.
 9. Tray icon, "Pause for 15 min": the pill counts down and nothing is swapped.
+10. Real site (needs an account, sends only `[KEY_1]`): in Chrome or Edge open an existing conversation on chatgpt.com whose tab is named after the chat. Copy the key in Notepad, click into the message box: the island says "ChatGPT is in front", Ctrl+V shows `[KEY_1]`. Delete it without sending.
 
 ## Server environment variables
 | Name | Needed | Meaning |
@@ -85,12 +86,23 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ## Done
 
+### Island polish — 2026-12-20
+- Branch: `fix/island-polish`
+- PR: PR_LINK
+- Built:
+  - The pill is the default; system blur only with `HUSSH_BLUR=1`
+  - Chrome and Edge on Windows: the address bar is read through UI Automation (one PowerShell helper, cached per window and title, 300 ms wait), matched against the trust registry, with the title as fallback
+  - Windows are checked every 100 ms while a sensitive copy is held, 300 ms otherwise
+- Decisions:
+  - Only the site (origin) of an address is kept. Page fields are never read: the edit box must have the Ctrl+L shortcut.
+  - While a browser's address is still being read and the title says nothing, the clipboard is left as it is.
+
 ### Step 4: clipboard guard — 2026-12-20
 - Branch: `feat/clipboard-guard`
 - PR: https://github.com/redcode333/Hussh/pull/11
 - Built:
   - Clipboard watched every 300 ms; the cleaned text is on it while an AI tool is in front and the original (with HTML/RTF) everywhere else; fill-back of placeholders copied from an AI tool
-  - AI tools recognised by browser tab title, desktop process name, the trust registry, the policy's company tool, and AI-like words for unknown sites
+  - AI tools recognised by browser tab title and address, desktop process name, the trust registry, the policy's company tool, and AI-like words for unknown sites
   - Buttons: paste cleaned, open in company AI, paste original with a reason (one paste or 60 s, `exception` event)
   - Originals encrypted with `safeStorage` for 30 minutes; masked events queued in SQLite with retry; policy and trust cached with etags
   - Server: `GET /v1/trust` for devices, `GET /v1/me/summary`, `companyTool` in the policy; engine `score()` takes the policy's bands
@@ -224,16 +236,17 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 - Digits written as words, or split by `/`, `_` or letters
 
 ## Known gaps / limits (island)
-- Tools are recognised by window title on Windows. A tab that does not name the tool is missed: an AI site that titles the tab after the conversation is probably not recognised while a conversation is open. Not checked against the real sites.
+- On Windows only Chrome and Edge give their address (through UI Automation). In other browsers a tab whose title does not name the tool is missed.
+- The address is read again only when the window title changes, so moving between two sites with the same title is missed.
 - Pages with "chat", "AI", "GPT" or "assistant" in the title are treated as unknown AI tools, including ordinary chat apps in a browser.
 - Not recognised: AI inside editors (GitHub Copilot and the like) and command-line AI tools.
-- A paste within about 0.3 s of switching by mouse can get the original. Pressing Ctrl or Shift triggers an immediate check.
+- A paste within about 0.1 s of switching by mouse (0.4 s for a browser tab not yet read) can get the original. Pressing Ctrl or Shift triggers an immediate check.
 - Right-click and menu pastes are not seen: no event, no Whispers count, no "Pasted safely", and an allowed original stays for the full 60 s.
 - Paste keys are not seen when the window in front runs as administrator.
 - Windows clipboard history and cloud clipboard keep their own copy of the original.
 - Only text, HTML and RTF are put back; other formats of the same copy are lost after a swap.
 - If the app is killed while the cleaned text is on the clipboard, it is not restored on restart.
-- Real blur changes the island's look (see Decisions above). macOS vibrancy is untested.
+- With `HUSSH_BLUR=1` the island loses the pill shape and the morph. macOS vibrancy is untested.
 - macOS and Linux are untested. macOS needs accessibility and screen recording permissions.
 - Events are only sent from a registered laptop; nothing is queued before that.
 - "Open in company AI" appears only when an admin has set `companyTool` in the policy; the seed does not.

@@ -1,4 +1,4 @@
-/** Which window in front is an AI tool, from its title, process name and (macOS) address. */
+/** Which window in front is an AI tool, from its address, title and process name. */
 import type { AccountType, CompanyTool, Exposure } from '../../../shared/types.ts';
 import type { Dest } from './machine.ts';
 
@@ -7,8 +7,10 @@ export interface ForegroundWindow {
   /** The application's display name. */
   name: string;
   path: string;
-  /** Only macOS gives it. */
+  /** Given by macOS; read from the address bar for Chrome and Edge on Windows. */
   url?: string;
+  /** The address is still being read. */
+  pending?: boolean;
 }
 
 /** The part of a trust registry entry the laptop uses. */

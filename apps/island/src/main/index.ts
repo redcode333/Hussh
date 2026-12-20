@@ -9,6 +9,7 @@ import type { Notice, Status } from '../shared/types.ts';
 import { createGuard } from './logic/guard/controller.ts';
 import { createClipVault, type Sealer } from './logic/guard/vault.ts';
 import { glassFor, type Glass } from './logic/glass.ts';
+import { pollMs } from './logic/guard/poll.ts';
 import { createOutbox } from './logic/outbox.ts';
 import { pauseFrom } from './logic/pause.ts';
 import { createSession } from './logic/session.ts';
@@ -23,7 +24,6 @@ import { trayBitmap } from './tray-icon.ts';
 const SERVER_MS = 30_000;
 const RULES_MS = 5 * 60_000;
 const FLUSH_MS = 5000;
-const CLIPBOARD_MS = 300;
 const KEYS_MS = 25;
 const MORPH_MS = 700;
 const isDev = !app.isPackaged;
@@ -264,7 +264,7 @@ function start(): void {
     platform: process.platform,
     release: release(),
     reducedTransparency: nativeTheme.prefersReducedTransparency,
-    off: process.env['HUSSH_BLUR'] === '0',
+    asked: process.env['HUSSH_BLUR'] === '1',
   });
   size = windowSize({ width: 280, height: 48 }, glass);
   createIsland();
@@ -275,8 +275,8 @@ function start(): void {
   // Warm the engine after the window is up, so the first real paste is fast.
   setImmediate(() => {
     warmUp();
-    void look();
-    setInterval(() => void look(), CLIPBOARD_MS);
+    const next = (): void => void look().finally(() => setTimeout(next, pollMs(guard.watchingPaste())));
+    next();
     setInterval(watchKeys, KEYS_MS);
   });
   rules();
@@ -295,7 +295,10 @@ function start(): void {
       app.quit();
     });
   });
-  app.on('will-quit', () => store.close());
+  app.on('will-quit', () => {
+    foreground.stop();
+    store.close();
+  });
 }
 
 if (!app.requestSingleInstanceLock()) {
