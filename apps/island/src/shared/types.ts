@@ -113,6 +113,8 @@ export interface GuardView {
   /** An AI tool is in front and policy holds what was copied. */
   held: boolean;
   companyTool: string | null;
+  /** The context judge found something in the current copy that no pattern would. */
+  judged: { title: string; score: number; tool: string } | null;
   /** Something that just happened. `seq` changes for each. */
   flash: { seq: number; kind: 'pasted' | 'filled' | 'ready' | 'original'; count: number; score: number } | null;
   /** A request to show or put away the clipboard. */

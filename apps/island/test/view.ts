@@ -12,7 +12,7 @@ export const clip = (over: Partial<ClipView> = {}): ClipView => ({
 });
 
 export const status = (over: Partial<Status> = {}): Status => ({
-  pausedUntil: null, clip: null, held: false, companyTool: null, flash: null, surface: null, notice: null, ...over,
+  pausedUntil: null, clip: null, held: false, companyTool: null, judged: null, flash: null, surface: null, notice: null, ...over,
 });
 
 export const summary = (over: Partial<Summary> = {}): Summary => ({

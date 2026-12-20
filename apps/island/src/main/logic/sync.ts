@@ -1,8 +1,9 @@
 /** What the laptop keeps from the server, so that it still works without it. */
 import type { Bands } from '@hussh/engine';
+import type { JudgeLabel } from '../../shared/judge.ts';
 import type { CompanyTool, DeviceSummary } from '../../shared/types.ts';
 import type { TrustEntry } from './guard/destinations.ts';
-import { fetchCached, fetchSummary, sendEvent } from './server-client.ts';
+import { askJudge, fetchCached, fetchSummary, sendEvent } from './server-client.ts';
 import type { LocalStore } from './store.ts';
 
 export interface Policy {
@@ -60,6 +61,12 @@ export function createSync({ store, connection, now }: { store: LocalStore; conn
     summary(): DeviceSummary | null {
       const cached = read<Omit<DeviceSummary, 'offline'>>('summary');
       return cached ? { ...cached, offline } : null;
+    },
+
+    /** No server, no opinion. */
+    async judge(maskedText: string): Promise<JudgeLabel[]> {
+      const server = connection();
+      return server ? (await askJudge(server.base, server.token, maskedText)).labels : [];
     },
 
     async send(event: unknown): Promise<void> {

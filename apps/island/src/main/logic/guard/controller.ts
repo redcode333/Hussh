@@ -3,8 +3,9 @@
  * Electron is not used here: main passes in what touches the operating system.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { detect, fingerprint, mask, score, type Destination, type Finding } from '@hussh/engine';
+import { detect, fingerprint, mask, score, type Band, type Destination, type Finding } from '@hussh/engine';
 import { maskable, visible } from '../../../shared/findings.ts';
+import { JUDGE_FROM_CHARS, JUDGED_RISK, looksLike, SURE, type JudgeLabel } from '../../../shared/judge.ts';
 import type { AccountType, GuardView } from '../../../shared/types.ts';
 import type { LocalStore } from '../store.ts';
 import type { Rules } from '../sync.ts';
@@ -13,15 +14,18 @@ import { classify, type ForegroundWindow } from './destinations.ts';
 import { initialGuard, step, type Dest, type Effect, type Input } from './machine.ts';
 import { KEEP_MS, type Clipping, type ClipVault } from './vault.ts';
 
+export type { JudgeLabel };
+
 export interface GuardEvent {
   kind: 'paste' | 'exception';
   destination: { app: string; domain: string; accountType: AccountType };
   findings: { type: string; severity: string; fingerprint?: string }[];
   score: number;
-  band: string;
+  band: Band;
   action: 'allowed' | 'cleaned';
   maskedPreview: string;
   reason?: string;
+  judge?: JudgeLabel[];
   ts: string;
 }
 
@@ -33,6 +37,8 @@ export interface GuardDeps {
   vault: ClipVault;
   rules(): Rules;
   report(event: GuardEvent): void;
+  /** Asks the server about masked text. It may be slow or fail: nothing waits for it. */
+  judge?(maskedText: string): Promise<JudgeLabel[]>;
   detectsPaste: boolean;
   now(): number;
   /** Something in view() changed. */
@@ -50,7 +56,20 @@ interface Card {
   filled: number;
 }
 
+/** A copy that the judge may be asked about, once it is pasted into an AI tool. */
+interface Suspect {
+  masked: string;
+  answer?: Promise<JudgeLabel | null>;
+  /** Set once the judge has answered. */
+  label?: JudgeLabel | null;
+  /** Where it was pasted when the judge was asked. */
+  tool?: string;
+  /** Tools where a paste with nothing else to report has been dealt with. */
+  seen: Set<string>;
+}
+
 const PURGE_MS = 60_000;
+const BANDS: Band[] = ['allow', 'warn', 'clean', 'hold'];
 
 // Windows may hand text back with other line endings than it was given.
 const hashOf = (text: string): string => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex');
@@ -61,6 +80,9 @@ export function createGuard(deps: GuardDeps) {
   let state = initialGuard(deps.detectsPaste);
   let session = restoreSession(vault.placeholders(now()));
   let card: Card | null = null;
+  let suspect: Suspect | null = null;
+  /** Records that are waiting for the judge, to be sent as they are if the app quits. */
+  const waiting = new Set<() => void>();
   let flash: GuardView['flash'] = null;
   let surface: GuardView['surface'] = null;
   let devAccount: 'company' | 'personal' | null = null;
@@ -96,12 +118,77 @@ export function createGuard(deps: GuardDeps) {
     return { score: result.score, band: held ? ('hold' as const) : result.band };
   }
 
+  /** The judge's label lifts the risk, never lowers it. */
+  function raised(risked: { score: number; band: Band }, label: JudgeLabel | null | undefined) {
+    if (!label) return risked;
+    const { bands } = deps.rules();
+    const atLeast: Band = JUDGED_RISK >= bands.hold ? 'hold' : JUDGED_RISK >= bands.clean ? 'clean' : JUDGED_RISK >= bands.warn ? 'warn' : 'allow';
+    return {
+      score: Math.max(risked.score, JUDGED_RISK),
+      band: BANDS.indexOf(atLeast) > BANDS.indexOf(risked.band) ? atLeast : risked.band,
+    };
+  }
+
+  /** Starts asking about the current copy. Never awaited by anything the person waits for. */
+  function consult(dest: Dest): void {
+    const about = suspect;
+    if (!about || about.answer || !deps.judge) return;
+    about.tool = dest.name;
+    about.answer = deps.judge(about.masked).then(
+      (labels) => labels.filter((l) => l.confidence >= SURE).sort((a, b) => b.confidence - a.confidence)[0] ?? null,
+      () => null,
+    );
+    void about.answer.then((label) => run(() => {
+      about.label = label && { category: label.category, confidence: label.confidence };
+      if (label && suspect === about) surface = { seq: ++seq, kind: 'caught' };
+    }));
+  }
+
+  /** Records one paste, after the judge's answer when one is on its way. */
+  function deliver(event: GuardEvent, about: Suspect | null, onlyIfJudged = false): void {
+    let sent = false;
+    const send = (label: JudgeLabel | null): void => {
+      if (sent) return;
+      sent = true;
+      waiting.delete(asItIs);
+      if (onlyIfJudged && !label) return;
+      const risked = raised(event, label);
+      store.add({ ts: Date.parse(event.ts), destination: event.destination.app, action: event.action, score: risked.score });
+      deps.report({ ...event, ...risked, ...(label ? { judge: [{ category: label.category, confidence: label.confidence }] } : {}) });
+    };
+    const asItIs = (): void => send(null);
+    if (about?.label !== undefined) send(about.label);
+    else if (about?.answer) {
+      waiting.add(asItIs);
+      void about.answer.then(send);
+    } else send(null);
+  }
+
+  /** A paste that would otherwise go unrecorded, because no pattern matched anything serious. */
+  function unmatched(): void {
+    const { dest, held } = state;
+    if (!suspect || !dest || state.pausedUntil !== null || (held && held.severity !== 'low') || suspect.seen.has(dest.key)) return;
+    consult(dest);
+    if (!suspect.answer) return;
+    suspect.seen.add(dest.key);
+    const findings = card?.findings ?? [];
+    deliver({
+      kind: 'paste',
+      destination: { app: dest.name, domain: dest.domain, accountType: dest.accountType },
+      findings: findings.slice(0, 500).map((f) => ({ type: f.type, severity: f.severity })),
+      ...risk(findings, dest),
+      action: 'allowed',
+      maskedPreview: suspect.masked.slice(0, 500),
+      ts: new Date(now()).toISOString(),
+    }, suspect, true);
+  }
+
   function view(): GuardView {
     const rules = deps.rules();
     const { dest, held } = state;
     const shown = card && held && held.severity !== 'low' && card.filled === 0 ? card : null;
     const asCopied = shown ? risk(shown.findings, dest) : null;
-    const sent = shown ? risk(visible(shown.findings, shown.hidden), dest) : null;
+    const sent = shown ? raised(risk(visible(shown.findings, shown.hidden), dest), suspect?.label) : null;
     return {
       pausedUntil: state.pausedUntil,
       clip: shown && asCopied && sent && {
@@ -121,6 +208,11 @@ export function createGuard(deps: GuardDeps) {
       },
       held: Boolean(shown && dest && state.originalUntil === null && asCopied?.band === 'hold'),
       companyTool: rules.companyTool?.name ?? null,
+      judged: suspect?.label && suspect.tool ? {
+        title: looksLike(suspect.label.category),
+        score: raised(risk(card?.findings ?? [], dest), suspect.label).score,
+        tool: suspect.tool,
+      } : null,
       flash,
       surface,
     };
@@ -135,8 +227,7 @@ export function createGuard(deps: GuardDeps) {
     const sent = risk(arrived, dest);
     const salt = deps.rules().fingerprintSalt;
     const ts = now();
-    store.add({ ts, destination: dest.name, action, score: sent.score });
-    deps.report({
+    deliver({
       kind,
       destination: { app: dest.name, domain: dest.domain, accountType: dest.accountType },
       findings: (action === 'cleaned' ? card.findings : arrived).slice(0, 500).map((f) => {
@@ -149,7 +240,7 @@ export function createGuard(deps: GuardDeps) {
       maskedPreview: card.preview.slice(0, 500),
       ...(reason ? { reason } : {}),
       ts: new Date(ts).toISOString(),
-    });
+    }, suspect);
   }
 
   async function write(which: 'original' | 'masked'): Promise<void> {
@@ -186,6 +277,7 @@ export function createGuard(deps: GuardDeps) {
         return;
       case 'pasted':
         if (!card || !state.dest) return;
+        consult(state.dest);
         record('paste', state.dest);
         if (card.hidden.size > 0 && card.filled === 0) {
           flash = { seq: ++seq, kind: 'pasted', count: card.hidden.size, score: risk(visible(card.findings, card.hidden), state.dest).score };
@@ -193,6 +285,7 @@ export function createGuard(deps: GuardDeps) {
         return;
       case 'forget':
         card = null;
+        suspect = null;
         vault.purge(now());
         session = restoreSession(vault.placeholders(now()));
     }
@@ -203,6 +296,9 @@ export function createGuard(deps: GuardDeps) {
     const filled = fromAi ? fillBack(content.text, vault.placeholders(now())) : { text: content.text, count: 0 };
     const original: Clipping = filled.count > 0 ? { text: filled.text } : content;
     const findings = detect(original.text);
+    const patternless = filled.count === 0 && original.text.length > JUDGE_FROM_CHARS && ['low', 'medium'].includes(severityOf(findings));
+    // Everything that can be hidden is, whatever the person later chooses to send.
+    suspect = patternless ? { masked: cleaned(original.text, findings, allOf(findings), session).text, seen: new Set() } : null;
     if (findings.length === 0 && filled.count === 0) {
       card = null;
       return apply({ type: 'copy', hash, held: null, now: now() });
@@ -244,7 +340,7 @@ export function createGuard(deps: GuardDeps) {
   return {
     view,
     /** Whether a copy is being held, so that paste keys need watching. */
-    watchingPaste: (): boolean => state.pausedUntil === null && state.held !== null,
+    watchingPaste: (): boolean => state.pausedUntil === null && (state.held !== null || suspect !== null),
 
     tick: () => run(async () => {
       // Earlier originals have their own time limit, whatever is on the clipboard now.
@@ -266,9 +362,13 @@ export function createGuard(deps: GuardDeps) {
       const hash = hashOf(content.text);
       if (hash !== state.current) await copied(content, hash, wasInAi || dest !== null);
       if (!unsure) await apply({ type: 'focus', dest });
+      if (!deps.detectsPaste) unmatched();
     }),
 
-    paste: () => run(() => apply({ type: 'paste', now: now() })),
+    paste: () => run(async () => {
+      await apply({ type: 'paste', now: now() });
+      unmatched();
+    }),
 
     setHidden: (hidden: number[]) => run(async () => {
       if (!card) return;
@@ -304,11 +404,15 @@ export function createGuard(deps: GuardDeps) {
 
     pause: (until: number) => run(async () => {
       await apply({ type: 'pause', until });
+      suspect = null;
       surface = { seq: ++seq, kind: 'leave' };
     }),
 
     /** Before quitting: give the clipboard back. */
-    stop: () => run(() => apply({ type: 'pause', until: Number.MAX_SAFE_INTEGER })),
+    stop: () => run(async () => {
+      for (const send of [...waiting]) send();
+      await apply({ type: 'pause', until: Number.MAX_SAFE_INTEGER });
+    }),
   };
 }
 
