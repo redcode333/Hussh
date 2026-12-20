@@ -101,7 +101,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ### Step 6: Watchtower — 2026-12-20
 - Branch: `feat/watchtower`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/13
 - Built:
   - React dashboard: login, Today (numbers, barcode, cases, Whispers map, new AI tools), Cases with filters, Whispers, AI tools editor, Audit log with verify and anchors, Policies, Settings
   - Served by the server from the same address; multi-stage Docker build; Vite proxy in development
