@@ -142,6 +142,11 @@ export function describeItem(item: Pick<TimelineItem, 'type' | 'data'>): { text:
   }
   const outcome = data.kind === 'exception' ? 'sent with a reason' : (OUTCOMES[data.action ?? ''] ?? data.action);
   const tone = data.action === 'held' || data.action === 'blocked' ? 'red' : data.action === 'cleaned' ? 'green' : 'amber';
+  if (data.agent?.calls) {
+    const each = Object.entries(data.agent.calls);
+    const all = each.reduce((sum, [, n]) => sum + n, 0);
+    return { text: `Agent: ${plural(all, 'call')} allowed (${each.map(([tool, n]) => `${tool} ${n}`).join(', ')})`, tone: 'grey' };
+  }
   if (data.agent) {
     const held = data.action === 'held';
     return { text: `Agent use of ${data.agent.tool} ${held ? 'held on the laptop' : 'allowed'}${found}`, tone: held ? 'red' : 'grey' };

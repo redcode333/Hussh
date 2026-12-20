@@ -148,6 +148,17 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 
 ## Done
 
+### Agent Guard tuning — 2026-12-20
+- Branch: `fix/agent-guard-tuning`
+- PR: https://github.com/redcode333/Hussh/pull/19
+- Built:
+  - `.env.example`, `.env.sample`, `.env.template` are allowed, and held only if a real-looking secret is in them
+  - Held calls are reported at once; allowed calls as a count per tool every 5 minutes, and on quit
+  - `git show`, `git diff`, `git cat-file` and `git log -p` naming a secret file are held
+- Decisions:
+  - "Real-looking" is what the engine rates high or critical, and not wrapped in `<>`.
+  - Counts not yet sent are lost if the app is killed.
+
 ### Agent Guard — 2026-12-20
 - Branch: `feat/agent-guard`
 - PR: https://github.com/redcode333/Hussh/pull/18
@@ -162,7 +173,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
   - An allowed call prints nothing: answering `allow` would skip Claude Code's own permission prompts.
   - Edit of an ordinary file and Write are not scanned; only reads and edits of secret files are held.
   - "Pause for 15 min" pauses the clipboard guard, not Agent Guard.
-  - Every call is sent to the server, allowed ones too.
+  - Every call was sent to the server (changed by the tuning above).
 
 ### Company words — 2026-12-20
 - Branch: `feat/company-words`

@@ -36,6 +36,18 @@ describe('agent events', () => {
     expect(JSON.stringify(tools)).not.toContain('Claude Code');
   });
 
+  it('take allowed calls as one count', async () => {
+    const laptop = await server.device();
+    const many = { agent: { counts: {}, calls: { Read: 12, Bash: 3 } } };
+    expect((await laptop.send(event('allowed', many))).statusCode).toBe(201);
+    for (const bad of [
+      event('allowed', { agent: { counts: {} } }),
+      event('allowed', { agent: { tool: 'Read', counts: {}, calls: { Read: 1 } } }),
+      event('allowed', { agent: { counts: {}, calls: { 'cat .env': 1 } } }),
+      event('held', many),
+    ]) expect((await laptop.send(bad)).statusCode).toBe(400);
+  });
+
   it('carry counts only', async () => {
     const laptop = await server.device();
     for (const bad of [

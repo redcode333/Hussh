@@ -28,7 +28,7 @@ beforeAll(async () => {
   guard = createAgentGuard({
     file: agentFile,
     port: 0,
-    rules: () => ({ failClosed, bands: { warn: 26, clean: 51, hold: 80 } }),
+    rules: () => ({ failClosed }),
     report: (e) => events.push(e),
     now: Date.now,
     changed: () => {},
@@ -102,9 +102,25 @@ describe('the bridge', () => {
     if (outside) await expect(call('/health', { headers: auth(), host: outside.address })).rejects.toThrow();
   });
 
+  it('sends the count by itself after a while, and what is left when it stops', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const short = createAgentGuard({
+      file: join(dir, 'short', 'agent.json'), port: 0, summaryMs: 100, rules: () => ({}), report: (e) => sent.push(e), now: Date.now, changed: () => {},
+    });
+    await short.start();
+    const file = join(dir, 'short', 'agent.json');
+    const read = () => hook(preToolUse('Read', { file_path: join(repo, 'routes.ts') }), file);
+    await read();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(sent).toHaveLength(1);
+    await read();
+    await short.stop();
+    expect(sent).toHaveLength(2);
+  });
+
   it('keeps the same token when restarted', async () => {
     const before = config().token;
-    const again = createAgentGuard({ file: agentFile, port: 0, rules: () => ({ failClosed: false, bands: { warn: 26, clean: 51, hold: 80 } }), report: () => {}, now: Date.now, changed: () => {} });
+    const again = createAgentGuard({ file: agentFile, port: 0, rules: () => ({ failClosed: false }), report: () => {}, now: Date.now, changed: () => {} });
     await again.start();
     expect(config().token).toBe(before);
     await again.stop();
@@ -116,6 +132,23 @@ describe('the hook against a running island', () => {
   it('lets an ordinary read through without saying anything, so Claude’s own prompts still apply', async () => {
     const result = await hook(preToolUse('Read', { file_path: join(repo, 'routes.ts') }));
     expect(result).toEqual({ code: 0, out: '' });
+  });
+
+  it('sends allowed calls only as a count, and a held one at once', async () => {
+    guard.flush();
+    events.length = 0;
+    for (const file of ['routes.ts', 'routes.ts']) await hook(preToolUse('Read', { file_path: join(repo, file) }));
+    await hook(preToolUse('Bash', { command: 'npm test' }));
+    expect(events).toEqual([]);
+    await hook(preToolUse('Read', { file_path: join(repo, '.env') }));
+    expect(events).toEqual([expect.objectContaining({ action: 'held' })]);
+    guard.flush();
+    expect(events[1]).toMatchObject({
+      kind: 'agent', action: 'allowed', score: 0, band: 'allow', findings: [],
+      agent: { counts: {}, calls: { Read: 2, Bash: 1 } },
+    });
+    guard.flush();
+    expect(events).toHaveLength(2);
   });
 
   it('holds a read of .env in the documented form, and records it', async () => {
@@ -141,8 +174,10 @@ describe('the hook against a running island', () => {
   });
 
   it('never sends what is being written', async () => {
+    guard.flush();
     await hook(preToolUse('Write', { file_path: join(repo, 'new.ts'), content: PASSWORD }));
-    expect(events.at(-1)).toMatchObject({ action: 'allowed' });
+    guard.flush();
+    expect(events.at(-1)).toMatchObject({ action: 'allowed', agent: { calls: { Write: 1 } } });
     expect(JSON.stringify([events, guard.view()])).not.toContain(PASSWORD);
   });
 });
