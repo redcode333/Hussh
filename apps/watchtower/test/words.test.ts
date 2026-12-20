@@ -55,6 +55,8 @@ describe('the words on the page', () => {
     expect(titleOf(agent)).toBe('Coding agent stopped');
     expect(why(agent, 'Claude Code')).toBe('Hussh stopped Claude Code on the laptop before it could read or send secrets.');
     expect(describeItem({ type: 'event', data: { kind: 'agent', action: 'held', findings: [], agent: { tool: 'Bash', counts: {} } } }).text).toBe('Agent use of Bash held on the laptop');
+    expect(describeItem({ type: 'event', data: { kind: 'agent', action: 'allowed', findings: [], agent: { counts: {}, calls: { Read: 12, Bash: 1 } } } }).text)
+      .toBe('Agent: 13 calls allowed (Read 12, Bash 1)');
     expect(titleOf({ ...held, trigger: 'exception', findingTypes: ['email'] })).toBe('Original with email address sent with a reason');
     expect(chipOf({ ...held, status: 'closed', expected: true }).text).toBe('Expected');
   });

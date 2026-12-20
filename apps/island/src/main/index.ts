@@ -162,8 +162,10 @@ function start(): void {
   const report = (event: unknown): void => {
     if (!core.connection()) return;
     outbox.add(event);
-    void flush();
+    // On the way out it only goes into the queue, and is sent next time.
+    if (!quitting) void flush();
   };
+  let quitting = false;
   const guard = createGuard({
     clipboard: createClipboard(),
     foreground: () => foreground.read(),
@@ -404,6 +406,7 @@ function start(): void {
   app.on('before-quit', (event) => {
     if (restored) return;
     event.preventDefault();
+    quitting = true;
     drop.cancel();
     void agent.stop();
     void guard.stop().finally(() => {

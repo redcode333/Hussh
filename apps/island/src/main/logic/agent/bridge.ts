@@ -8,7 +8,7 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'n
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { userInfo } from 'node:os';
 import { dirname } from 'node:path';
-import { detect, mask, type Bands, type CompanyList } from '@hussh/engine';
+import { detect, mask, type CompanyList } from '@hussh/engine';
 import { NO_AGENT, type AgentLine, type AgentView } from '../../../shared/agent.ts';
 import { decide, type ToolCall, type Verdict } from './rules.ts';
 
@@ -19,17 +19,19 @@ const MAX_BODY = 5 * 1024 * 1024;
 const LOG = 3;
 const HELD_MS = 10 * 60_000;
 const ALERT_MS = 8000;
+const SUMMARY_MS = 5 * 60_000;
 
 export interface AgentRules {
   companyList?: CompanyList;
   failClosed?: boolean;
-  bands: Bands;
 }
 
 export interface AgentGuardDeps {
   /** Where the hook finds the port, the token and what to do without us. */
   file: string;
   port?: number;
+  /** How often the allowed calls are reported, as one count. */
+  summaryMs?: number;
   rules(): AgentRules;
   report(event: Record<string, unknown>): void;
   now(): number;
@@ -69,6 +71,27 @@ export function createAgentGuard(deps: AgentGuardDeps) {
   let log: AgentLine[] = [];
   let held: { ts: number; title: string; detail: string } | null = null;
   let alert: NodeJS.Timeout | undefined;
+  /** Allowed calls since the last report, by tool. */
+  let calls = new Map<string, number>();
+  let summary: NodeJS.Timeout | undefined;
+
+  const event = (action: 'allowed' | 'held', rest: Record<string, unknown>) => ({
+    kind: 'agent',
+    destination: { app: AGENT, domain: '', accountType: 'unknown' },
+    findings: [],
+    score: 0,
+    band: action === 'held' ? 'hold' : 'allow',
+    action,
+    ts: new Date(deps.now()).toISOString(),
+    ...rest,
+  });
+
+  function flush(): void {
+    if (calls.size === 0) return;
+    const counted = Object.fromEntries(calls);
+    calls = new Map();
+    deps.report(event('allowed', { agent: { counts: {}, calls: counted } }));
+  }
 
   function syncFile(): void {
     if (!token) return;
@@ -77,7 +100,7 @@ export function createAgentGuard(deps: AgentGuardDeps) {
 
   function record(call: ToolCall, verdict: Verdict): void {
     const ts = deps.now();
-    const { companyList, bands } = deps.rules();
+    const { companyList } = deps.rules();
     const name = (call.cwd ?? '').replaceAll('\\', '/').replace(/\/+$/, '').split('/').pop() ?? '';
     folder = name ? mask(name, detect(name, { companyList })).text : null;
     const denied = verdict.decision === 'deny';
@@ -96,18 +119,17 @@ export function createAgentGuard(deps: AgentGuardDeps) {
       }, ALERT_MS);
       alert.unref();
     }
-    const severity = denied ? (verdict.severity ?? 'high') : undefined;
-    const score = severity ? SCORE[severity] : 0;
-    deps.report({
-      kind: 'agent',
-      destination: { app: AGENT, domain: '', accountType: 'unknown' },
-      findings: Object.entries(verdict.counts).map(([type]) => ({ type, severity: severity ?? 'high' })),
-      score,
-      band: denied ? 'hold' : score >= bands.warn ? 'warn' : 'allow',
-      action: denied ? 'held' : 'allowed',
-      agent: { tool: /^[\w.:-]{1,80}$/.test(call.tool_name) ? call.tool_name : 'other', counts: verdict.counts },
-      ts: new Date(ts).toISOString(),
-    });
+    const tool = /^[\w.:-]{1,80}$/.test(call.tool_name) ? call.tool_name : 'other';
+    if (!denied) calls.set(tool, (calls.get(tool) ?? 0) + 1);
+    else {
+      // Held calls are told at once.
+      const severity = verdict.severity ?? 'high';
+      deps.report(event('held', {
+        findings: Object.keys(verdict.counts).map((type) => ({ type, severity })),
+        score: SCORE[severity],
+        agent: { tool, counts: verdict.counts },
+      }));
+    }
     deps.changed();
   }
 
@@ -178,8 +200,11 @@ export function createAgentGuard(deps: AgentGuardDeps) {
       });
       // Someone else has the port: the hook must not be sent to them with our token.
       if (state === 'listening') syncFile();
+      summary = setInterval(flush, deps.summaryMs ?? SUMMARY_MS);
+      summary.unref();
       deps.changed();
     },
+    flush,
     syncFile(): void {
       if (state === 'listening') syncFile();
     },
@@ -193,6 +218,8 @@ export function createAgentGuard(deps: AgentGuardDeps) {
     },
     async stop(): Promise<void> {
       clearTimeout(alert);
+      clearInterval(summary);
+      flush();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       state = 'off';

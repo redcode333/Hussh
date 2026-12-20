@@ -37,11 +37,17 @@ const fileSchema = z.strictObject({
   counts: z.record(findingType, z.number().int().min(1).max(10_000_000)),
 });
 
-/** A coding agent's tool call. Never its input: only which tool, and counts of what was found. */
+const toolName = z.string().regex(/^[\w.:-]{1,80}$/);
+const count = z.number().int().min(1).max(10_000_000);
+/**
+ * Never a tool's input. A held call: which tool, and counts of what was found.
+ * Allowed calls: how many of each tool since the last report.
+ */
 const agentSchema = z.strictObject({
-  tool: z.string().regex(/^[\w.:-]{1,80}$/),
-  counts: z.record(findingType, z.number().int().min(1).max(10_000_000)),
-});
+  tool: toolName.optional(),
+  counts: z.record(findingType, count),
+  calls: z.record(toolName, count).optional(),
+}).refine((a) => (a.tool === undefined) !== (a.calls === undefined), 'a tool or a count of calls');
 
 export const eventSchema = z.strictObject({
   kind: z.enum(['paste', 'file', 'agent', 'exception']),
@@ -61,7 +67,7 @@ export const eventSchema = z.strictObject({
   file: fileSchema.optional(),
   agent: agentSchema.optional(),
   ts: z.iso.datetime(),
-}).refine((e) => !e.agent || e.kind === 'agent', { path: ['agent'], message: 'only for a coding agent' }).refine((e) => !e.file || (e.kind === 'file' && (e.action === 'cleaned' || e.action === 'allowed')), {
+}).refine((e) => !e.agent || e.kind === 'agent', { path: ['agent'], message: 'only for a coding agent' }).refine((e) => !e.agent?.calls || e.action === 'allowed', { path: ['agent', 'calls'], message: 'only for allowed calls' }).refine((e) => !e.file || (e.kind === 'file' && (e.action === 'cleaned' || e.action === 'allowed')), {
   path: ['file'], message: 'only for a cleaned file',
 });
 

@@ -31,6 +31,10 @@ export interface Verdict {
 const SECRET_NAME = /^(\.env.*|.*\.(pem|key|p12|pfx)|id_rsa.*|.*credentials.*|secrets\..*)$/i;
 /** .hussh holds the token the hook speaks to the island with. */
 const SECRET_FOLDER = /(^|\/)\.(aws|ssh|gnupg|hussh)(\/|$)/i;
+/** Committed on purpose, to show which values are needed: held only if a real one was left in. */
+const TEMPLATE = /^\.env\.(example|sample|template)$/i;
+/** "<your-key>" and the like: the engine already rates "changeme" and "your-key" as medium. */
+const FILL_IN = /^<[^<>]*>$/;
 const SECRET_WORDS = /pass(word|wd)?|secret|token|api_?key/i;
 const SECRET_VAR = /(SECRET|TOKEN|PASSWORD|PASSWD|_KEY|APIKEY|CREDENTIAL)/i;
 const ENV_REF = /\$(?:env:|\{)?([A-Za-z_]\w*)|%([A-Za-z_]\w*)%/g;
@@ -49,8 +53,10 @@ const SEARCH_FILES = 2000;
 const slashes = (path: string): string => path.replaceAll('\\', '/');
 export const isSecretPath = (path: string): boolean => {
   const clean = slashes(path).replace(/\/+$/, '');
-  return SECRET_FOLDER.test(clean) || SECRET_NAME.test(clean.split('/').pop() ?? '');
+  const name = clean.split('/').pop() ?? '';
+  return SECRET_FOLDER.test(clean) || (SECRET_NAME.test(name) && !TEMPLATE.test(name));
 };
+const isTemplate = (path: string): boolean => TEMPLATE.test(slashes(path).split('/').pop() ?? '') && !isSecretPath(path);
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 interface Held {
@@ -89,10 +95,10 @@ async function secretFiles(folder: string): Promise<string[]> {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) {
         if (depth < SEARCH_DEPTH && entry.name !== 'node_modules' && entry.name !== '.git') await walk(path, depth + 1);
-      } else if (isSecretPath(slashes(path).slice(slashes(folder).length + 1))) found.push(path);
+      } else if (isSecretPath(slashes(path).slice(slashes(folder).length + 1)) || isTemplate(path)) found.push(path);
     }
   }
-  if (isSecretPath(folder)) return [folder];
+  if (isSecretPath(folder) || isTemplate(folder)) return [folder];
   await walk(folder, 0);
   return found;
 }
@@ -129,18 +135,28 @@ export async function decide(call: ToolCall, options: { companyList?: CompanyLis
     return found.length ? { what: basename(slashes(path)), findings: found } : null;
   }
 
+  /** An example file is held for what does not look like a placeholder. */
+  async function leftIn(path: string): Promise<Held | null> {
+    const text = await contents(at(path));
+    const found = text === null ? [] : maskable(find(text)).filter((f) => (f.severity === 'critical' || f.severity === 'high') && !FILL_IN.test(f.value ?? ''));
+    return found.length ? { what: basename(slashes(path)), findings: found } : null;
+  }
+
   /** A search that shows lines: held if any of them would come from a secret file. */
   async function search(pattern: string, folder: string): Promise<Held | null> {
     const matches = matcher(pattern);
     for (const path of await secretFiles(at(folder || '.'))) {
       const text = await contents(path);
-      if (text?.split('\n').some(matches)) return secretFile(path);
+      if (!text?.split('\n').some(matches)) continue;
+      const held = isTemplate(path) ? await leftIn(path) : await secretFile(path);
+      if (held) return held;
     }
     return null;
   }
 
   async function file(path: string): Promise<Held | null> {
-    return isSecretPath(path) ? secretFile(path) : critical(path);
+    if (isSecretPath(path)) return secretFile(path);
+    return isTemplate(path) ? leftIn(path) : critical(path);
   }
 
   /** `cat .en*` names files too. */
@@ -152,6 +168,26 @@ export async function decide(call: ToolCall, options: { companyList?: CompanyLis
     const names = await readdir(at(folder || '.')).catch(() => []);
     const found = names.filter((n) => pattern.test(n)).map((n) => folder + n);
     return found.length ? found : [word];
+  }
+
+  /** git prints what a file held, even one that is not in the folder any more. */
+  async function git(args: string[]): Promise<Held | null> {
+    // Options before the subcommand; some take the next word.
+    let i = 0;
+    while (args[i]?.startsWith('-')) i += /^(-C|-c|--git-dir|--work-tree|--namespace)$/.test(args[i]!) ? 2 : 1;
+    const [subcommand = '', ...rest] = args.slice(i);
+    const patch = rest.some((a) => /^(-p|-u|--patch)$/.test(a));
+    if (!(/^(show|diff|cat-file)$/.test(subcommand) || (subcommand === 'log' && patch))) return null;
+    for (const arg of rest.filter((a) => !a.startsWith('-'))) {
+      // "HEAD:.env" and ":0:.env" name the file after the last colon.
+      const path = arg.slice(arg.lastIndexOf(':') + 1);
+      if (isSecretPath(path)) return { what: basename(slashes(path)) };
+      if (isTemplate(path)) {
+        const held = await leftIn(path);
+        if (held) return held;
+      }
+    }
+    return null;
   }
 
   async function command({ name, args, inputs }: Command): Promise<Held | null> {
@@ -166,6 +202,11 @@ export async function decide(call: ToolCall, options: { companyList?: CompanyLis
     if (/^(get-childitem|gci|dir|ls|get-item)$/.test(name) && words.some((w) => /^env:/i.test(w))) return { what: 'the environment variables' };
     if (PRINTERS.has(name) && [...line.matchAll(ENV_REF)].some((m) => SECRET_VAR.test(m[1] ?? m[2] ?? ''))) {
       return { what: 'a secret environment variable' };
+    }
+
+    if (name === 'git') {
+      const held = await git(args);
+      if (held) return held;
     }
 
     if (SEARCHERS.has(name)) {
@@ -199,7 +240,12 @@ export async function decide(call: ToolCall, options: { companyList?: CompanyLis
       for (let i = 0; i < args.length; i++) {
         const [, flag = args[i]!, attached] = /^(--?[\w-]+)=(.*)$/.exec(args[i]!) ?? [];
         const value = (attached ?? args[i]!).replace(/^[\w-]*=?@/, '').replace(/^@/, '');
-        if (isSecretPath(value) && !/^https?:/i.test(value) && (copies || !/^-(i|-identity)$/.test(args[i - 1] ?? ''))) return secretFile(value);
+        const sent = !/^https?:/i.test(value) && (copies || !/^-(i|-identity)$/.test(args[i - 1] ?? ''));
+        if (sent && isSecretPath(value)) return secretFile(value);
+        if (sent && isTemplate(value)) {
+          const held = await leftIn(value);
+          if (held) return held;
+        }
         // What is uploaded or posted: the option itself, or the word after it.
         const isData = /^(-d|--data[\w-]*|--form[\w-]*|-F|-T|--upload-file|--post-data|--post-file|--body-data|--body-file|-body|-infile|-form|--json)$/i;
         const data = isData.test(flag) ? (attached ?? args[i + 1] ?? '') : /^https?:/i.test(args[i]!) ? args[i]! : '';
