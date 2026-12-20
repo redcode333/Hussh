@@ -63,7 +63,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ### Step 2: server — 2026-12-20
 - Branch: `feat/server`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/8
 - Built:
   - Fastify + Drizzle server; SQLite or Postgres; Dockerfile, `docker-compose.yml`, `.env.example`
   - Raw-data check on incoming payloads (422 and an audit row without the data)
