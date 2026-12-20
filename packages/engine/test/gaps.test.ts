@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detect, hashTerm, warmUp, warmUpSample } from '../src/index.ts';
+import { buildCompanyList, detect, warmUp, warmUpSample } from '../src/index.ts';
 import * as f from './fakes.ts';
 import { only, types } from './helpers.ts';
 
@@ -18,7 +18,7 @@ describe('Cyrillic and Greek look-alike letters', () => {
 
   it('leaves real Russian and Greek words alone', () => {
     const salt = 'fake-org-salt';
-    const companyList = { salt, hashes: [hashTerm('Москва', salt), hashTerm('Αθήνα', salt)] };
+    const companyList = buildCompanyList(['Москва', 'Αθήνα'], salt);
     expect(detect('project Москва, then Αθήνα', { companyList }).map((x) => x.value)).toEqual(['Москва', 'Αθήνα']);
   });
 });

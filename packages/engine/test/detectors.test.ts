@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detect, hashTerm } from '../src/index.ts';
+import { buildCompanyList, detect } from '../src/index.ts';
 import * as f from './fakes.ts';
 import { only, types } from './helpers.ts';
 
@@ -168,10 +168,7 @@ describe('PII', () => {
 
 describe('company word list', () => {
   const salt = 'fake-org-salt';
-  const companyList = {
-    salt,
-    hashes: ['Bluebird', 'Acme Fake Corp', 'project nimbus'].map((t) => hashTerm(t, salt)),
-  };
+  const companyList = buildCompanyList(['Bluebird', 'Acme Fake Corp', 'project nimbus'], salt);
 
   it('matches single words and 2-3 word phrases, ignoring case and separators', () => {
     const text = 'BLUEBIRD ships to acme  fake corp under Project-Nimbus.';
@@ -188,7 +185,7 @@ describe('company word list', () => {
   });
 
   it('matches words outside ASCII, including ones with vowel marks', () => {
-    const list = { salt, hashes: ['Zürich Falke', 'नीला पक्षी'].map((t) => hashTerm(t, salt)) };
+    const list = buildCompanyList(['Zürich Falke', 'नीला पक्षी'], salt);
     expect(detect('the ZÜRICH falke and नीला पक्षी plan', { companyList: list }).map((x) => x.value)).toEqual([
       'ZÜRICH falke',
       'नीला पक्षी',
