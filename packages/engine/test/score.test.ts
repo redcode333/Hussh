@@ -5,9 +5,9 @@ const item = (severity: Severity, type: FindingType = 'email', canonical = 'fake
   type, severity, start: 0, end: 4, value: canonical, canonical, source: 'plain',
 });
 
-const company: Destination = { accountType: 'company', trainsOnInputs: false, retention: '30 days' };
-const optedOut: Destination = { accountType: 'consumer', trainsOnInputs: false, retention: '30 days' };
-const personal: Destination = { accountType: 'personal', trainsOnInputs: true, retention: 'unknown' };
+const company: Destination = { accountType: 'company', trainsOnInputs: false, retention: '30 days', exposure: 0.4 };
+const optedOut: Destination = { accountType: 'consumer', trainsOnInputs: false, retention: '30 days', exposure: 0.7 };
+const personal: Destination = { accountType: 'personal', trainsOnInputs: true, retention: 'unknown', exposure: 1 };
 
 describe('score', () => {
   it.each([
@@ -29,9 +29,7 @@ describe('score', () => {
     [optedOut, 53],
     [personal, 75],
     [undefined, 75],
-    [{ ...company, trainsOnInputs: true }, 75],
-    [{ ...optedOut, trainsOnInputs: true }, 75],
-    [{ ...company, accountType: 'unknown' as const }, 75],
+    [{ ...personal, exposure: 0.4 as const }, 30], // the stored field decides, not the other fields
   ])('applies exposure for %o', (destination, expected) => {
     expect(score([item('high')], destination).score).toBe(expected);
   });
