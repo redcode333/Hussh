@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/renderer/App.tsx';
 import { Settings } from '../src/renderer/Settings.tsx';
 import type { HusshApi, Status, Summary } from '../src/shared/types.ts';
-import { clip, status, summary } from './view.ts';
+import { clip, doneFile, status, summary } from './view.ts';
 
 /** A stand-in for the preload bridge, which needs Electron. */
 function bridge(today: Summary = summary()) {
@@ -31,6 +31,12 @@ function bridge(today: Summary = summary()) {
     setInteractive: (v) => void calls.push(['interactive', v]),
     settings: async () => ({ serverUrl: '', registered: false }),
     register: async () => ({ ok: true }),
+    dropFiles: record('dropFiles'),
+    chooseFiles: record('chooseFiles'),
+    cancelDrop: record('cancelDrop'),
+    resetDrop: record('resetDrop'),
+    showInFolder: record('showInFolder'),
+    dragOut: (id) => void calls.push(['dragOut', id]),
   };
   return { api, calls, push: (over: Partial<Status>) => act(async () => {
     // After the app has had its first answer, as in the real thing.
@@ -55,7 +61,7 @@ describe('island', () => {
     await open();
     expect(screen.getByText('Nothing pasted yet')).toBeTruthy();
     tab('Drop zone');
-    expect(screen.getByText(/not built yet/)).toBeTruthy();
+    expect(screen.getByText('Drop a file before you upload it to AI · nothing leaves this laptop')).toBeTruthy();
     tab('Agents');
     expect(screen.getByText(/not built yet/)).toBeTruthy();
   });
@@ -172,6 +178,77 @@ describe('island', () => {
     fireEvent.mouseEnter(island);
     fireEvent.mouseLeave(island);
     expect(fake.calls).toEqual([['interactive', true], ['interactive', false]]);
+  });
+});
+
+describe('drop zone', () => {
+  const file = new File(['x'], 'customers.csv');
+  const drag = { dataTransfer: { types: ['Files'], files: [file] } };
+
+  it('opens from the pill when a file is dragged over it, and takes the drop', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    const pill = await screen.findByRole('button', { name: 'Open Hussh' });
+    fireEvent.dragEnter(pill, drag);
+    expect(screen.getByRole('tab', { name: 'Drop zone' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.drop(screen.getByTestId('island'), drag);
+    expect(fake.calls).toContainEqual(['dropFiles', [file]]);
+  });
+
+  it('ignores dragged text', async () => {
+    render(<App api={bridge().api} />);
+    fireEvent.dragEnter(await screen.findByRole('button', { name: 'Open Hussh' }), { dataTransfer: { types: ['text/plain'], files: [] } });
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+
+  it('offers a button for the keyboard', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await open();
+    tab('Drop zone');
+    await click('Choose file');
+    expect(fake.calls).toContainEqual(['chooseFiles']);
+  });
+
+  it('shows progress while reading, with Cancel', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await open();
+    tab('Drop zone');
+    await fake.push({ drop: { phase: 'scanning', name: 'big.log', progress: 0.42, waiting: 2, recent: [] } });
+    expect(screen.getByText('Reading big.log')).toBeTruthy();
+    expect(screen.getByText('2 more waiting')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('42');
+    await click('Cancel');
+    expect(fake.calls).toContainEqual(['cancelDrop']);
+  });
+
+  it('shows before and after, what was found, and what was kept', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await open();
+    tab('Drop zone');
+    const done = doneFile({ note: 'Cleaned as text — layout not kept' });
+    await fake.push({ drop: { phase: 'done', file: done, recent: [done, doneFile({ id: 'f0', name: 'old.txt', before: 95 })] } });
+    expect(screen.getByText('100')).toBeTruthy();
+    expect(screen.getByText('customers.hussh.csv')).toBeTruthy();
+    expect(screen.getByText('8 × Email address')).toBeTruthy();
+    expect(screen.getByText(done.kept)).toBeTruthy();
+    expect(screen.getByText('Cleaned as text — layout not kept')).toBeTruthy();
+    expect(screen.getByText('old.txt')).toBeTruthy();
+    fireEvent.dragStart(screen.getByRole('button', { name: 'Drag cleaned file into AI' }));
+    await click('Show in folder');
+    await click('Drop another');
+    expect(fake.calls).toEqual(expect.arrayContaining([['dragOut', 'f1'], ['showInFolder', 'f1'], ['resetDrop']]));
+  });
+
+  it('says plainly why a file was not taken', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await open();
+    tab('Drop zone');
+    await fake.push({ drop: { phase: 'error', name: 'photo.png', message: 'Hussh cannot read .png files', recent: [] } });
+    expect(screen.getByRole('alert').textContent).toContain('Hussh cannot read .png files');
   });
 });
 

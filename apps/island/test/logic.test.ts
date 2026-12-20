@@ -10,7 +10,7 @@ import { serverUrl } from '../src/main/logic/server-client.ts';
 import { createSession } from '../src/main/logic/session.ts';
 import { openStore } from '../src/main/logic/store.ts';
 import { createSync } from '../src/main/logic/sync.ts';
-import { planResize, topCentre, windowSize } from '../src/main/logic/window.ts';
+import { planResize, topCentre, windowSize, overIsland } from '../src/main/logic/window.ts';
 
 describe('window', () => {
   it('sits at the top centre of the work area, also on a second display', () => {
@@ -128,5 +128,16 @@ describe('against a real server', () => {
     expect(notice).toMatchObject({ message: 'Use the company tool.' });
     session.dismiss(notice?.id ?? '');
     expect(await session.nextNotice()).toBeNull();
+  });
+});
+
+describe('where the island is on screen', () => {
+  const window = { x: 500, y: 0, width: 376, height: 142 };
+  const island = { width: 280, height: 48 };
+
+  it('counts the island, not the room around it', () => {
+    expect(overIsland({ x: 600, y: 40 }, window, island)).toBe(true);
+    expect(overIsland({ x: 520, y: 40 }, window, island)).toBe(false);
+    expect(overIsland({ x: 600, y: 100 }, window, island)).toBe(false);
   });
 });

@@ -26,3 +26,10 @@ export function planResize(from: Size, to: Size): { now: Size; later: Size | nul
   const now = { width: Math.max(from.width, to.width), height: Math.max(from.height, to.height) };
   return { now, later: now.width === to.width && now.height === to.height ? null : to };
 }
+
+/** Whether a point on screen is over the island itself, not the room around it. */
+export function overIsland(point: { x: number; y: number }, window: Rect, island: Size, glass: Glass = 'none'): boolean {
+  const left = window.x + Math.round((window.width - island.width) / 2);
+  const top = window.y + (glass === 'none' ? MARGIN.top : 0);
+  return point.x >= left && point.x < left + island.width && point.y >= top && point.y < top + island.height;
+}

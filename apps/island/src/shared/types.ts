@@ -1,4 +1,5 @@
 import type { Band, FindingType, Severity } from '@hussh/engine';
+import type { DropView } from './drop.ts';
 
 export type AccountType = 'company' | 'consumer' | 'personal' | 'unknown';
 
@@ -30,6 +31,7 @@ export interface Settings {
 
 export interface Status extends GuardView {
   notice: Notice | null;
+  drop: DropView;
 }
 
 /** Everything the renderer can ask of the main process. */
@@ -57,6 +59,15 @@ export interface HusshApi {
   setInteractive(interactive: boolean): void;
   settings(): Promise<Settings>;
   register(serverUrl: string, enrolmentCode: string): Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Files dropped on the island, to be cleaned. */
+  dropFiles(files: File[]): Promise<void>;
+  /** The same, picked in the system's file dialog. */
+  chooseFiles(): Promise<void>;
+  cancelDrop(): Promise<void>;
+  resetDrop(): Promise<void>;
+  showInFolder(id: string): Promise<void>;
+  /** Start dragging a cleaned copy out of the island. */
+  dragOut(id: string): void;
 }
 
 export type Exposure = 0.4 | 0.7 | 1;
