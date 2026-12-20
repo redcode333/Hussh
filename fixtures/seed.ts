@@ -1,12 +1,14 @@
 /**
  * DEMO DATA ONLY. Fills an empty database with a made-up organisation: three assets,
- * two AI tools marked as checked and 50 events over two weeks. No real people or secrets.
+ * two AI tools marked as checked, one unlisted site and 50 events over two weeks, with one case
+ * already being watched and one closed. No real people or secrets.
  *
  *   npm run seed -w server     (uses the same environment as the server)
  */
 import { createHash } from 'node:crypto';
 import { fingerprint, type FindingType } from '@hussh/engine';
 import { buildApp } from '../server/src/app.ts';
+import { actOnCase, listCases } from '../server/src/services/cases.ts';
 import { loadConfig } from '../server/src/config.ts';
 import { ingest, registerDevice } from '../server/src/services/events.ts';
 import { rawDataTypes } from '../server/src/services/guard.ts';
@@ -68,6 +70,7 @@ const tools = {
   personal: { app: 'ChatGPT', domain: 'chatgpt.com', accountType: 'personal' },
   company: { app: 'DEMO company assistant', domain: 'demo-assistant.example.test', accountType: 'company' },
   consumer: { app: 'DEMO consumer chat', domain: 'demo-chat.example.test', accountType: 'consumer' },
+  unlisted: { app: 'DEMO pdf tool', domain: 'demo-pdf-tool.example.test', accountType: 'unknown' },
 } as const;
 
 interface Step extends Partial<EventInput> {
@@ -87,7 +90,12 @@ const story: Step[] = [
   { user: 1, day: 2, action: 'held', band: 'hold', score: 95, maskedPreview: 'key is [KEY_1]', findings: [finding('aws-access-key', 'critical', 'demo-fingerprint-only-1')] },
   { user: 2, day: 4, action: 'blocked', band: 'hold', score: 100, kind: 'file', maskedPreview: 'export of demo_customers, [EMAIL_1] [PHONE_1]', findings: [finding('email', 'high'), finding('phone', 'high')] },
   { user: 3, day: 1, action: 'held', band: 'hold', score: 80, kind: 'agent', maskedPreview: 'agent asked to read the env file', findings: [finding('secret-assignment', 'critical', 'demo-fingerprint-only-2')] },
-  { user: 2, day: 0, kind: 'exception', score: 50, band: 'warn', reason: 'DEMO: customer asked us to check their address', maskedPreview: 'mail to [EMAIL_1]', findings: [finding('email', 'medium')] },
+  { user: 0, day: 0, kind: 'exception', score: 50, band: 'warn', reason: 'DEMO: customer asked us to check their address', maskedPreview: 'mail to [EMAIL_1]', findings: [finding('email', 'medium')] },
+  // A site nobody has listed, and a second system being described, not far enough to raise a case.
+  { user: 2, day: 1, destination: tools.unlisted, kind: 'file', action: 'cleaned', band: 'clean', score: 53, maskedPreview: 'summarise: contact [EMAIL_1]', findings: [finding('email', 'medium')] },
+  { user: 3, day: 0, destination: tools.unlisted, maskedPreview: 'summarise this public brochure', score: 0 },
+  { user: 2, day: 2, maskedPreview: 'count rows in demo_customers', findings: [finding('table-name', 'low', 'demo_customers')] },
+  { user: 2, day: 1, maskedPreview: 'GET /api/demo-customers is empty', findings: [finding('api-path', 'low', '/api/demo-customers')] },
 ];
 
 const filler: Step[] = Array.from({ length: 50 - story.length }, (_, i) => {
@@ -119,6 +127,13 @@ for (const { user, day, ...over } of [...story, ...filler].sort((a, b) => b.day 
   if (raw.length > 0) throw new Error(`Demo event ${added} would be refused: ${raw.join(', ')}`);
   await ctx.lock(() => ingest(ctx, laptop, event));
   added++;
+}
+
+// An admin has already dealt with two of them.
+const found = await listCases(ctx);
+for (const [trigger, action] of [['exception', 'nudge'], ['blocked', 'close']] as const) {
+  const target = found.find((c) => c.trigger === trigger);
+  if (target) await ctx.lock(() => actOnCase(ctx, target.id, action));
 }
 
 const cases = await db.select().from(t.cases);

@@ -56,6 +56,8 @@ jobs:
           } > server/.env
       - run: docker compose --env-file server/.env up -d --build --wait
       - run: curl --fail --silent http://127.0.0.1:8080/healthz
+      - name: Watchtower is served on the same address
+        run: curl --fail --silent http://127.0.0.1:8080/ | grep 'Hussh Watchtower'
       - name: Seed the demo data
         run: docker compose --env-file server/.env exec -T server node ../fixtures/seed.ts
       - if: failure()
