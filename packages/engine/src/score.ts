@@ -49,8 +49,17 @@ function exposureReason(d?: Destination): string {
   return 'Personal or unknown tool, which may train on what you paste';
 }
 
-const bandFor = (score: number): Band =>
-  score >= 80 ? 'hold' : score >= 51 ? 'clean' : score >= 26 ? 'warn' : 'allow';
+/** The lowest score of each band. The organisation's policy may move them. */
+export interface Bands {
+  warn: number;
+  clean: number;
+  hold: number;
+}
+
+const BANDS: Bands = { warn: 26, clean: 51, hold: 80 };
+
+const bandFor = (score: number, bands: Bands): Band =>
+  score >= bands.hold ? 'hold' : score >= bands.clean ? 'clean' : score >= bands.warn ? 'warn' : 'allow';
 
 function contents(findings: readonly Finding[]): string[] {
   const counts = new Map<string, number>();
@@ -62,7 +71,7 @@ function contents(findings: readonly Finding[]): string[] {
  * Risk of sending `findings` (the items that would be visible) to `destination`.
  * `whispers` is the cumulative score M from CLAUDE.md, if the caller has one.
  */
-export function score(findings: readonly Finding[], destination?: Destination, options: { whispers?: number } = {}): Score {
+export function score(findings: readonly Finding[], destination?: Destination, options: { whispers?: number; bands?: Bands } = {}): Score {
   const points = findings.map((f) => POINTS[f.severity]);
   const worst = Math.max(0, ...points);
   const serious = points.filter((p) => p >= 75).length;
@@ -82,5 +91,5 @@ export function score(findings: readonly Finding[], destination?: Destination, o
     total = CREDENTIAL_FLOOR;
     reasons.push('A live credential is always held');
   }
-  return { score: total, band: bandFor(total), reasons };
+  return { score: total, band: bandFor(total, options.bands ?? BANDS), reasons };
 }

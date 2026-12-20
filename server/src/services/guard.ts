@@ -4,7 +4,7 @@ import { detect, type FindingType } from '@hussh/engine';
 const CREDENTIAL_KEYS = new Set(['password', 'enrolmentCode']);
 const HEX_KEYS = new Set(['fingerprint', 'fingerprints', 'osUserHash']);
 // An AI tool can live on an internal address, and asset patterns name hosts on purpose.
-const ADDRESS_KEYS = new Set(['domain', 'match', 'pattern']);
+const ADDRESS_KEYS = new Set(['domain', 'match', 'pattern', 'url']);
 
 /**
  * Types of raw sensitive data (medium or worse) anywhere in a payload, keys included.
