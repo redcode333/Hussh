@@ -19,6 +19,7 @@ export function openStore(path: string) {
   db.pragma('secure_delete = ON');
   db.exec(`
     CREATE TABLE IF NOT EXISTS events (ts INTEGER NOT NULL, destination TEXT NOT NULL, action TEXT NOT NULL, score INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS files (ts INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS seen_notices (id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS clips (id TEXT PRIMARY KEY, sealed TEXT NOT NULL, expires_at INTEGER NOT NULL);
@@ -27,6 +28,10 @@ export function openStore(path: string) {
   return {
     add(e: LocalEvent): void {
       db.prepare('INSERT INTO events (ts, destination, action, score) VALUES (@ts, @destination, @action, @score)').run(e);
+    },
+    /** A file cleaned in the drop zone. Not a paste: it has not gone anywhere. */
+    addFile(ts: number): void {
+      db.prepare('INSERT INTO files (ts) VALUES (?)').run(ts);
     },
     /** Totals since the start of the local day. */
     summary(now: number): LocalSummary {
@@ -39,7 +44,9 @@ export function openStore(path: string) {
           'SELECT destination AS name, COUNT(*) AS pastes, CAST(ROUND(AVG(score)) AS INTEGER) AS risk FROM events WHERE ts >= ? GROUP BY destination ORDER BY pastes DESC, name LIMIT 3',
         )
         .all(since) as LocalSummary['destinations'];
+      const files = db.prepare('SELECT COUNT(*) AS n FROM files WHERE ts >= ?').get(since) as { n: number };
       return {
+        filesCleaned: files.n,
         pastes: total.pastes,
         cleaned: total.cleaned ?? 0,
         exposure: total.exposure === null ? null : Math.round(total.exposure),

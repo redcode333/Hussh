@@ -7,7 +7,7 @@ import { createJudge } from '../services/judge/judge.ts';
 import { judgeSettingsSchema, judgeTextSchema } from '../services/schemas.ts';
 import { refuseRawData } from './guarded.ts';
 
-export function judgeRoutes(app: FastifyInstance, { ctx, config, sessions, limits, judge: options }: Deps): void {
+export function judgeRoutes(app: FastifyInstance, { ctx, config, sessions, limits, judge: options, words }: Deps): void {
   const judge = createJudge(ctx, config.SERVER_MASTER_KEY, { timeoutMs: options.timeoutMs, perMinute: limits.judge });
   const admin = { onRequest: async (request: FastifyRequest) => void requireAdmin(sessions, request) };
 
@@ -29,6 +29,6 @@ export function judgeRoutes(app: FastifyInstance, { ctx, config, sessions, limit
     const device = await requireDevice(ctx, request);
     await refuseRawData(ctx, 'judge', request.body, device.id);
     const { maskedText } = parse(judgeTextSchema, request.body);
-    return judge.judge(maskedText);
+    return judge.judge(await words.mask(maskedText));
   });
 }

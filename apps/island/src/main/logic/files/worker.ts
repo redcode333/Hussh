@@ -2,7 +2,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
-import { warmUp, type Vault } from '@hussh/engine';
+import { warmUp, type CompanyList, type Vault } from '@hussh/engine';
 import { restoreSession } from '../guard/card.ts';
 import { cleanFile, LIMITS, Refused, Unreadable, type Cleaned } from './clean.ts';
 
@@ -11,6 +11,7 @@ export interface ScanInput {
   /** Placeholders already in use, so that numbering carries on. */
   vault: Vault;
   salt: string;
+  companyList?: CompanyList;
 }
 export type ScanResult = Cleaned & { map: Vault; size: number };
 export type WorkerMessage =
@@ -20,7 +21,7 @@ export type WorkerMessage =
 
 const post = (message: WorkerMessage, transfer: ArrayBuffer[] = []): void => parentPort!.postMessage(message, transfer);
 
-async function main({ path, vault, salt }: ScanInput): Promise<void> {
+async function main({ path, vault, salt, companyList }: ScanInput): Promise<void> {
   const { size } = await stat(path);
   if (size > LIMITS.fileBytes) throw new Refused('This file is larger than 50 MB');
   warmUp();
@@ -29,6 +30,7 @@ async function main({ path, vault, salt }: ScanInput): Promise<void> {
   const cleaned = await cleanFile(basename(path), new Uint8Array(await readFile(path)), {
     session,
     salt,
+    companyList,
     progress(fraction) {
       if (Math.floor(fraction * 100) === percent) return;
       percent = Math.floor(fraction * 100);

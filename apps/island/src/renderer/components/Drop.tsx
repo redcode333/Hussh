@@ -19,6 +19,26 @@ function Recent({ files }: { files: RecentFile[] }) {
   );
 }
 
+/** Nothing to clean, so there is no copy to drag: the original can go as it is. */
+function Clean({ file, api }: { file: DoneFile; api: HusshApi }) {
+  const { unchecked = 0 } = file;
+  return (
+    <>
+      <div className="tile half safe">
+        <span className="mono ellipsis" title={file.name}>{file.name}</span>
+        <strong>
+          {unchecked ? 'Nothing sensitive found in the files Hussh can read' : 'Nothing sensitive found, safe to upload as is'}
+        </strong>
+        {unchecked > 0 && <span className="small note">{unchecked} {unchecked === 1 ? 'file was' : 'files were'} not checked</span>}
+        {file.note && <span className="small">{file.note}</span>}
+      </div>
+      <div className="actions">
+        <button type="button" className="secondary press" onClick={() => void api.resetDrop()}>Drop another</button>
+      </div>
+    </>
+  );
+}
+
 function Done({ file, api }: { file: DoneFile; api: HusshApi }) {
   const risky = file.after >= 51;
   return (
@@ -27,13 +47,9 @@ function Done({ file, api }: { file: DoneFile; api: HusshApi }) {
         <div className="tile half">
           <span className="mono ellipsis" title={file.name}>{file.name}</span>
           <span className="mid" style={{ color: riskColour(file.before) }}>{file.before}<small>risk before</small></span>
-          {file.counts.length === 0 ? (
-            <span className="small">Nothing sensitive found</span>
-          ) : (
-            <ul className="counts">
-              {file.counts.map((c) => <li key={c.type}>{c.count} × {nameOf(c.type)}</li>)}
-            </ul>
-          )}
+          <ul className="counts">
+            {file.counts.map((c) => <li key={c.type}>{c.count} × {nameOf(c.type)}</li>)}
+          </ul>
         </div>
         <div className={risky ? 'tile half' : 'tile half safe'}>
           <span className="mono ellipsis" title={file.outName}>{file.outName}</span>
@@ -87,7 +103,9 @@ export function Drop({ drop, api }: { drop: DropView; api: HusshApi }) {
           </div>
         </div>
       )}
-      {drop.phase === 'done' && <Done key={drop.file.id} file={drop.file} api={api} />}
+      {drop.phase === 'done' && (drop.file.outName
+        ? <Done key={drop.file.id} file={drop.file} api={api} />
+        : <Clean key={drop.file.id} file={drop.file} api={api} />)}
       {drop.phase !== 'scanning' && <Recent files={earlier} />}
     </div>
   );

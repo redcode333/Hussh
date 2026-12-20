@@ -21,6 +21,9 @@ export function Home({ summary }: { summary: Summary }) {
             <span className="small">{summary.pastes} {summary.pastes === 1 ? 'paste' : 'pastes'} · {summary.cleaned} cleaned</span>
           </>
         )}
+        {summary.filesCleaned > 0 && (
+          <span className="small">{summary.filesCleaned} {summary.filesCleaned === 1 ? 'file' : 'files'} cleaned</span>
+        )}
         {summary.offline && summary.syncedAt !== null && <span className="small">Offline · last synced {when(summary.syncedAt)}</span>}
       </div>
       <div className="tile stat">

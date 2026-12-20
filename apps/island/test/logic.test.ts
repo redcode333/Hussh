@@ -49,12 +49,12 @@ describe('local store', () => {
   it('totals today only, per destination', () => {
     const store = openStore(':memory:');
     const now = new Date('2026-12-20T12:00:00').getTime();
-    expect(store.summary(now)).toEqual({ exposure: null, pastes: 0, cleaned: 0, destinations: [] });
+    expect(store.summary(now)).toEqual({ exposure: null, pastes: 0, cleaned: 0, filesCleaned: 0, destinations: [] });
     store.add({ ts: now - 86_400_000, destination: 'Old', action: 'allowed', score: 99 });
     store.add({ ts: now, destination: 'Personal tool', action: 'allowed', score: 40 });
     store.add({ ts: now, destination: 'Personal tool', action: 'cleaned', score: 0 });
     expect(store.summary(now)).toEqual({
-      exposure: 20, pastes: 2, cleaned: 1, destinations: [{ name: 'Personal tool', pastes: 2, risk: 20 }],
+      exposure: 20, pastes: 2, cleaned: 1, filesCleaned: 0, destinations: [{ name: 'Personal tool', pastes: 2, risk: 20 }],
     });
     store.close();
   });
@@ -98,7 +98,7 @@ describe('against a real server', () => {
   });
 
   it('registers, shows the server’s numbers and receives a nudge until dismissed', async () => {
-    expect(session.summary()).toEqual({ exposure: null, pastes: 0, cleaned: 0, destinations: [], whispers: [], syncedAt: null, offline: false });
+    expect(session.summary()).toEqual({ exposure: null, pastes: 0, cleaned: 0, filesCleaned: 0, destinations: [], whispers: [], syncedAt: null, offline: false });
     expect(await session.register(base, 'wrong-code')).toMatchObject({ ok: false });
     expect(await session.register(base, 'demo-enrolment-code')).toEqual({ ok: true });
     await sync.send({

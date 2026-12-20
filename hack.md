@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish, step 6 Watchtower (feat/watchtower), LLM judge (feat/judge), drop zone (feat/drop-zone). Next: company words (feat/company-words), then Agent Guard, then release.
+Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish, step 6 Watchtower (feat/watchtower), LLM judge (feat/judge), drop zone (feat/drop-zone), company words (feat/company-words). Next: Agent Guard, then release.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -86,6 +86,13 @@ Other types: `node fixtures/make-files.ts`, then drop the files in `fixtures/dem
 
 The same drags run by themselves in `npm run demo:drop`, with a test window in place of Explorer.
 
+## Manual check: company words
+1. `npm run build`, then `npm run demo -w @hussh/watchtower` (the seed adds "Northwind Labs", "Project Falcon", "Bluebird").
+2. `npm start -w @hussh/island`; tray icon, Settings, server `http://127.0.0.1:8080`, code `demo-enrolment-code`.
+3. Copy `Call Northwind Labs about project-falcon`, paste into the local AI page: it shows `[CUSTOMER_1]` and `[PROJECT_1]`.
+4. Save a text file as `Project Falcon notes.txt` and drop it: the copy is `[PROJECT_1] notes.hussh.txt`.
+5. Watchtower, Company words: add a term; a laptop has it within 5 minutes (at once after a restart).
+
 ## Manual check: LLM judge with a real key
 Done by hand on 2026-12-20, Windows laptop, Gemini: "Test connection" passed; the island cleaned a fake API key in the local AI page; Gemini labelled an invented acquisition text "Looks like an acquisition"; the pastes appeared in Watchtower. Automated tests use a local fake provider.
 
@@ -126,11 +133,26 @@ Errors are `{error, code}`.
 |---|---|
 | anyone | `GET /healthz`, `POST /v1/devices/register`, `POST /v1/admin/login` |
 | device (bearer) | `POST /v1/events`, `POST /v1/judge`, `GET /v1/policy`, `GET /v1/trust`, `GET /v1/notices`, `GET /v1/me/summary?since=` |
-| admin (cookie, `x-csrf-token` on changes) | `GET /v1/admin/session`, `POST /v1/admin/logout`, `GET /v1/policy`, `PUT /v1/policy`, `GET/PUT /v1/trust`, `GET/PUT /v1/assets`, `GET /v1/tools/new`, `GET /v1/org`, `GET /v1/admin/enrolment`, `GET /v1/audit/events?limit=`, `GET /v1/cases`, `GET /v1/cases/:id`, `POST /v1/cases/:id/actions`, `GET /v1/stats?range=week\|month`, `GET /v1/audit/verify`, `GET /v1/audit/anchors`, `GET/PUT /v1/settings/judge`, `POST /v1/settings/judge/test` |
+| admin (cookie, `x-csrf-token` on changes) | `GET /v1/admin/session`, `POST /v1/admin/logout`, `GET /v1/policy`, `PUT /v1/policy`, `GET/PUT /v1/trust`, `GET/PUT /v1/assets`, `GET /v1/tools/new`, `GET /v1/org`, `GET /v1/admin/enrolment`, `GET /v1/audit/events?limit=`, `GET /v1/cases`, `GET /v1/cases/:id`, `POST /v1/cases/:id/actions`, `GET /v1/stats?range=week\|month`, `GET /v1/audit/verify`, `GET /v1/audit/anchors`, `GET /v1/company-words`, `POST /v1/company-words`, `POST /v1/company-words/remove`, `GET/PUT /v1/settings/judge`, `POST /v1/settings/judge/test` |
 
 Limits per minute per address: 300 overall, login 5, register 10, events 120. The judge asks the provider at most 60 times a minute for the whole organisation; cached answers do not count.
 
 ## Done
+
+### Company words — 2026-12-20
+- Branch: `feat/company-words`
+- PR: https://github.com/redcode333/Hussh/pull/17
+- Built:
+  - Watchtower "Company words" under Policies: add by line or CSV, optional category, count, last updated, remove
+  - Server: terms sealed with `SERVER_MASTER_KEY`; laptops get salted hashes and a Bloom filter with the policy (`companyList`, versioned in the etag)
+  - Island: list compiled at start and on change; matches masked as `[CUSTOMER_1]`, `[PROJECT_1]`, `[CODENAME_1]`, `[PERSON_1]` or `[NAME_1]` on the clipboard, in files, in clean-copy names and before the judge
+  - Seed: three invented terms
+  - Drop zone: a file with nothing to hide gets no copy; "files cleaned" counted apart from pastes on Home and in Watchtower; Excel says values only
+- Decisions:
+  - Terms need 3 letters or more and at most 3 words. Multi-word terms also match run together.
+  - The server masks judge text, paste previews and reasons again, in case a laptop's list is old.
+  - Excel and Word comments, headers, footers and properties are scanned, so a value only there still gets a cleaned copy.
+  - A zip with unreadable files and no findings says "Nothing sensitive found in the files Hussh can read", not "safe".
 
 ### Drop zone — 2026-12-20
 - Branch: `feat/drop-zone`
@@ -344,17 +366,16 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - macOS and Linux are untested. macOS needs accessibility and screen recording permissions.
 - Events are only sent from a registered laptop; nothing is queued before that.
 - "Open in company AI" appears only when an admin has set `companyTool` in the policy; the seed does not.
-- No company word list is loaded, so codenames are not detected in the app.
 - No Agent Guard. The Agents tab says so.
 - No packaging. `get-windows` and `koffi` are native modules, which packaging will have to unpack.
 - `npm audit` reports `tar` (high), used by `get-windows` to unpack its prebuilt binary at install time.
 - Not checked by hand: the tray menu, pause from the tray, display changes, the reduced-motion setting.
 
 ## Known gaps / limits (drop zone)
-- Names of people and postal addresses are not detected, so they stay in the cleaned file. No company word list is loaded.
+- People's names are caught only if listed as company words. Postal addresses are not detected.
 - No OCR: scanned PDFs are refused, and text in pictures is not read.
-- DOCX and PDF keep body text only. DOCX headers, footers and comments are left out.
-- The cleaned copy keeps the original file name, even if the name itself holds something sensitive.
+- DOCX and PDF keep body text only. DOCX headers, footers and comments are left out of the copy.
+- "Safe to upload as is" covers what Hussh reads: not pictures, PDF metadata or annotations.
 - Masking can break code or unusual YAML (flow lists, block text). CSV quoting may be rewritten.
 - XML tags such as `<password>` are not detected. `.xls`, `.doc`, `.pptx` and password-protected files are not read.
 - Files a zip holds that cannot be read are left out of the cleaned zip.
@@ -363,6 +384,14 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Files are not sent to the LLM judge.
 - Dragging onto the closed pill is noticed on Windows only (mouse button state); untested on macOS and Linux.
 - The Windows file dialog and "Show in folder" are not checked by hand; Explorer was stood in for by a test window.
+
+## Known gaps / limits (company words)
+- Whole words only: "NorthwindLabsInc" and "Project.Falcon" are not matched.
+- A common word added as a term is hidden everywhere.
+- Laptops pick up a change within 5 minutes; an unregistered laptop has no list. A copy already held is not scanned again.
+- Every enrolled laptop has the salt and hashes, so it can test guesses against the list.
+- The audit log records that the list changed, not which terms.
+- The island lists every category as "Company name"; the placeholder shows which.
 
 ## Known gaps / limits (server)
 - Fingerprints can be guessed by whoever controls the running server, or has a database copy plus the master key (accepted). Every enrolled laptop knows the salt.
@@ -382,7 +411,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Only Gemini has been used with a real key. Groq, OpenRouter, LM Studio, Anthropic and Ollama are tested only against a fake that answers in their shape.
 - Latency with a real model is unmeasured. A model that takes over 4 s twice gives no label.
 - The label is a model's opinion: it can miss leaks and flag harmless text. Text in the paste can try to steer it; the worst outcome is no label.
-- Judge sees names that aren't in the company word list; strict orgs should use Ollama on their own server. The app loads no word list yet, so today that is every name.
+- Judge sees names that aren't in the company word list; strict orgs should use Ollama on their own server.
 - Only pastes are judged: not files or agent requests. It does not open a case, hold or block.
 - The risk rises after the paste has already happened.
 - Where paste keys cannot be seen (not Windows), a long text is judged when the AI tool comes to the front.
@@ -408,6 +437,5 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
 
 ## Next
-1. `feat/company-words`: an admin enters company terms in Watchtower; the server stores them encrypted, builds the list with `buildCompanyList`, and laptops pull it with the policy.
-2. Agent Guard: the Claude Code hook and the bridge on `127.0.0.1:47821`.
-3. Release: packaging with electron-builder for Windows and macOS.
+1. Agent Guard: the Claude Code hook and the bridge on `127.0.0.1:47821`.
+2. Release: packaging with electron-builder for Windows and macOS.

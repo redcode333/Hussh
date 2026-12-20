@@ -8,7 +8,7 @@ import { Owl } from './owl.tsx';
 import { dims, initialState, moodFor, reduce, type State, type Tab } from './state.ts';
 
 const TABS: [Tab, string][] = [['home', 'Home'], ['clip', 'Clipboard'], ['drop', 'Drop zone'], ['agents', 'Agents']];
-const NO_PASTES: Summary = { exposure: null, pastes: 0, cleaned: 0, destinations: [], whispers: [], syncedAt: null, offline: false };
+const NO_PASTES: Summary = { exposure: null, pastes: 0, cleaned: 0, filesCleaned: 0, destinations: [], whispers: [], syncedAt: null, offline: false };
 const DONE_MS = 4000;
 
 const values = (n: number): string => `${n} ${n === 1 ? 'value' : 'values'}`;

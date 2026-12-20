@@ -52,3 +52,14 @@ describe('a cleaned file', () => {
     expect((await device.send({ ...cleanedFile(), action: 'held' })).statusCode).toBe(400);
   });
 });
+
+describe('files cleaned', () => {
+  it('are counted on their own, for security and for the laptop', async () => {
+    const device = await server.device();
+    await device.send(cleanedFile());
+    await device.send({ ...cleanedFile(), action: 'allowed' });
+    expect((await server.admin('GET', '/v1/stats')).json()).toMatchObject({ filesCleaned: 1, total: 0, cleaned: 0 });
+    const summary = await server.app.inject({ url: `/v1/me/summary?since=${new Date(0).toISOString()}`, headers: device.headers });
+    expect(summary.json()).toMatchObject({ filesCleaned: 1, pastes: 0 });
+  });
+});

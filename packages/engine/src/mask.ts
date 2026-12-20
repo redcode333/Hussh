@@ -1,5 +1,5 @@
 import { resolveOverlaps } from './resolve.ts';
-import type { Finding, FindingType } from './types.ts';
+import type { Finding, FindingType, TermCategory } from './types.ts';
 
 /** Placeholder to real value. Raw data: keep it on the device. */
 export type Vault = Record<string, string>;
@@ -26,10 +26,10 @@ const LABELS: Record<FindingType, string> = {
 
 export const createMaskSession = (): MaskSession => ({ vault: {}, placeholders: new Map(), counts: new Map() });
 
-function placeholderFor(value: string, type: FindingType, text: string, session: MaskSession): string {
+function placeholderFor(value: string, type: FindingType, category: TermCategory | undefined, text: string, session: MaskSession): string {
   const known = session.placeholders.get(value);
   if (known && !text.includes(known)) return known;
-  const label = LABELS[type];
+  const label = category ? category.toUpperCase() : LABELS[type];
   let n = session.counts.get(label) ?? 0;
   let placeholder: string;
   do placeholder = `[${label}_${++n}]`;
@@ -44,8 +44,8 @@ function placeholderFor(value: string, type: FindingType, text: string, session:
 export function mask(text: string, findings: readonly Finding[], session: MaskSession = createMaskSession()): Masked {
   let out = '';
   let last = 0;
-  for (const { start, end, type } of resolveOverlaps(findings, text)) {
-    out += text.slice(last, start) + placeholderFor(text.slice(start, end), type, text, session);
+  for (const { start, end, type, category } of resolveOverlaps(findings, text)) {
+    out += text.slice(last, start) + placeholderFor(text.slice(start, end), type, category, text, session);
     last = end;
   }
   return { text: out + text.slice(last), vault: session.vault };

@@ -11,6 +11,12 @@ const confidence = z.number().min(0).max(1);
 export const judgeReplySchema = z.object({
   labels: z.array(z.object({ category: judgeCategory, confidence, reason: z.string().max(500) })).max(10),
 });
+const term = z.string().trim().min(1).max(80);
+export const wordsAddSchema = z.strictObject({
+  terms: z.array(z.strictObject({ term, category: z.enum(['customer', 'project', 'codename', 'person']).nullable().optional() })).max(5000),
+});
+export const wordsRemoveSchema = z.strictObject({ terms: z.array(term).max(5000) });
+
 export const judgeTextSchema = z.strictObject({ maskedText: z.string().min(1).max(200_000) });
 export const judgeSettingsSchema = z.strictObject({
   provider: z.enum(['gemini', 'openai', 'anthropic', 'ollama']),

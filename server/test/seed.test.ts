@@ -8,6 +8,7 @@ import bcrypt from 'bcryptjs';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
+import { createCompanyWords } from '../src/services/company.ts';
 import { newTools } from '../src/services/tools.ts';
 
 describe('demo seed', () => {
@@ -27,6 +28,8 @@ describe('demo seed', () => {
       expect(run.status, run.stderr).toBe(0);
       const { app, ctx } = await buildApp(loadConfig(env));
       const fresh = await newTools(ctx);
+      const words = await createCompanyWords(ctx, env.SERVER_MASTER_KEY).view();
+      expect(words.terms.map((w) => w.term)).toEqual(['Bluebird', 'Northwind Labs', 'Project Falcon']);
       await app.close();
       expect(fresh.map((tool) => tool.match)).toEqual(['demo-pdf-tool.example.test']);
     } finally {

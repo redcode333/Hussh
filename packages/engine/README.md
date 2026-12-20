@@ -30,6 +30,13 @@ const found = detect('the project-nimbus launch', { companyList });
 fingerprint(found[0]!, salt);                        // null: a codename is never fingerprinted
 ```
 
+A term can carry a category (`customer`, `project`, `codename`, `person`); it is then masked as `[CUSTOMER_1]` and so on, otherwise as `[NAME_1]`:
+
+```ts
+buildCompanyList([{ term: 'Northwind Labs', category: 'customer' }], salt);
+```
+Terms of 1 to 3 words match whatever their case, split by spaces, `_`, `-` or a line break, or run together.
+
 ## API
 
 | Function | Returns |
@@ -41,7 +48,7 @@ fingerprint(found[0]!, salt);                        // null: a codename is neve
 | `rehydrate(text, vault)` | text with real values restored |
 | `score(findings, destination?, { whispers?, bands? })` | `{ score, band, reasons }` |
 | `fingerprint(finding, orgSalt)` | salted SHA-256 hex, or `null` unless the finding is a secret, hostname or structure name |
-| `buildCompanyList(terms, salt)` | `{ salt, hashes, bloom }`: a Bloom filter prefilter plus salted SHA-256 to confirm |
+| `buildCompanyList(terms, salt)` | `{ salt, hashes, categories?, bloom }`: a Bloom filter prefilter plus salted SHA-256 to confirm |
 | `hashTerm(term, salt)` | one term's salted SHA-256 |
 | `warmUp({ companyList? })` | nothing; call once at start-up |
 

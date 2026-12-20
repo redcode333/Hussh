@@ -11,6 +11,7 @@ import { HttpError } from './http.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { deviceRoutes } from './routes/device.ts';
 import { judgeRoutes } from './routes/judge.ts';
+import { createCompanyWords, type CompanyWords } from './services/company.ts';
 import { createContext, type Context } from './services/context.ts';
 
 export interface Limits {
@@ -31,6 +32,7 @@ export interface Deps {
   sessions: Sessions;
   limits: Limits;
   judge: { timeoutMs?: number };
+  words: CompanyWords;
 }
 
 /** The dashboard runs only its own scripts and talks only to this server. */
@@ -66,7 +68,8 @@ export async function buildApp(
   });
   app.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: 'Not found', code: 'not_found' }));
 
-  const deps: Deps = { ctx, config, sessions: new Sessions(), limits, judge: options.judge ?? {} };
+  const words = createCompanyWords(ctx, config.SERVER_MASTER_KEY);
+  const deps: Deps = { ctx, config, sessions: new Sessions(), limits, judge: options.judge ?? {}, words };
   app.get('/healthz', async () => {
     await store.raw('SELECT 1');
     return { ok: true };

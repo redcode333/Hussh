@@ -51,8 +51,8 @@ describe(`own summary (${dialect})`, () => {
     await mine.send(event({ score: 40, action: 'cleaned' }));
     await mine.send(event({ score: 90, ts: new Date(Date.now() - 86_400_000).toISOString() }));
     await other.send(event({ score: 100 }));
-    expect(await summary(mine.headers)).toEqual({ exposure: 30, pastes: 2, cleaned: 1, whispers: [] });
-    expect(await summary((await server.device('DEMO-new')).headers)).toEqual({ exposure: null, pastes: 0, cleaned: 0, whispers: [] });
+    expect(await summary(mine.headers)).toEqual({ exposure: 30, pastes: 2, cleaned: 1, filesCleaned: 0, whispers: [] });
+    expect(await summary((await server.device('DEMO-new')).headers)).toEqual({ exposure: null, pastes: 0, cleaned: 0, filesCleaned: 0, whispers: [] });
   });
 
   it('reports Whispers progress and whether there is an open case', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCompanyList, detect, hashTerm } from '../src/index.ts';
+import { buildCompanyList, createMaskSession, detect, hashTerm, mask } from '../src/index.ts';
 import { LruCache } from '../src/lru.ts';
 
 const salt = 'fake-org-salt';
@@ -39,5 +39,45 @@ describe('LruCache', () => {
     expect(cache.get('a')).toBe(true);
     cache.set('c', true);
     expect([cache.get('a'), cache.get('b'), cache.get('c')]).toEqual([true, undefined, true]);
+  });
+});
+
+describe('terms with a category', () => {
+  const list = buildCompanyList([
+    { term: 'Northwind Labs', category: 'customer' },
+    { term: 'Project Falcon', category: 'project' },
+    { term: 'Bluebird', category: 'codename' },
+    { term: 'Asha Verma Demo', category: 'person' },
+    'Nimbus',
+  ], salt);
+  const masked = (text: string) => mask(text, detect(text, { companyList: list }), createMaskSession()).text;
+
+  it('masks each under its own kind of placeholder', () => {
+    expect(masked('Northwind Labs joins Project Falcon (Bluebird) with Asha Verma Demo on Nimbus'))
+      .toBe('[CUSTOMER_1] joins [PROJECT_1] ([CODENAME_1]) with [PERSON_1] on [NAME_1]');
+  });
+
+  it.each([
+    'northwind labs', 'NORTHWIND-LABS', 'Northwind_Labs', 'northwind   labs', 'Northwind\nLabs', 'NorthwindLabs', 'northwindlabs',
+  ])('matches one to three words however they are spaced: %j', (text) => {
+    expect(masked(`for ${text} today`)).toBe('for [CUSTOMER_1] today');
+  });
+
+  it('matches a name inside a file name', () => {
+    expect(masked('projectfalcon_plan')).toBe('[PROJECT_1]_plan');
+  });
+
+  it('does not match part of a name, or two words far apart', () => {
+    expect(masked('Northwind and Labs, the falcon, a northwinds lab')).toBe('Northwind and Labs, the falcon, a northwinds lab');
+  });
+
+  it('leaves placeholders alone, whatever the words are', () => {
+    const own = buildCompanyList(['customer', 'name'], salt);
+    const text = 'for [CUSTOMER_1] and [NAME_2]';
+    expect(detect(text, { companyList: own })).toEqual([]);
+  });
+
+  it('still ships no words', () => {
+    expect(JSON.stringify(list)).not.toMatch(/northwind|falcon|bluebird|asha|nimbus/i);
   });
 });

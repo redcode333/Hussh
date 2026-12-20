@@ -11,9 +11,10 @@ import { Settings } from './pages/Settings.tsx';
 import { Today } from './pages/Today.tsx';
 import { Tools } from './pages/Tools.tsx';
 import { WhispersPage } from './pages/WhispersPage.tsx';
+import { Words } from './pages/Words.tsx';
 
 const VIEWS: Record<Page, () => ReactNode> = {
-  today: Today, cases: CasesPage, whispers: WhispersPage, tools: Tools, audit: Audit, policies: Policies, settings: Settings,
+  today: Today, cases: CasesPage, whispers: WhispersPage, tools: Tools, audit: Audit, policies: Policies, words: Words, settings: Settings,
 };
 const pageOf = (hash: string): Page => PAGES.find(([id]) => hash === `#/${id}`)?.[0] ?? 'today';
 const REFRESH_MS = 30_000;

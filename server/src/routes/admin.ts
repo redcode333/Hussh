@@ -9,7 +9,7 @@ import { actOnCase, caseDetail, listCases } from '../services/cases.ts';
 import { append, verify } from '../services/chain.ts';
 import { writePolicy } from '../services/policy.ts';
 import { trustEntries } from '../services/trust-seed.ts';
-import { actionSchema, assetSchema, policySchema, trustSchema } from '../services/schemas.ts';
+import { actionSchema, assetSchema, policySchema, trustSchema, wordsAddSchema, wordsRemoveSchema } from '../services/schemas.ts';
 import { stats } from '../services/stats.ts';
 import { recentLog } from '../services/log.ts';
 import { newTools } from '../services/tools.ts';
@@ -22,7 +22,7 @@ const statsQuery = z.object({ range: z.enum(['week', 'month']).default('week') }
 const logQuery = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });
 const idParams = z.object({ id: z.uuid() });
 
-export function adminRoutes(app: FastifyInstance, { ctx, config, sessions, limits }: Deps): void {
+export function adminRoutes(app: FastifyInstance, { ctx, config, sessions, limits, words }: Deps): void {
   const admin = { onRequest: async (request: FastifyRequest) => void requireAdmin(sessions, request) };
   const { db, t } = ctx.store;
 
@@ -68,6 +68,19 @@ export function adminRoutes(app: FastifyInstance, { ctx, config, sessions, limit
       return { entries: await trustList() };
     }),
   );
+
+  app.get('/v1/company-words', admin, async () => words.view());
+  // Not checked for raw data: these are names on purpose. Only that they changed is audited.
+  async function changeWords<T>(request: FastifyRequest, schema: z.ZodType<T>, apply: (body: T) => Promise<unknown>) {
+    const body = parse(schema, request.body);
+    return ctx.lock(async () => {
+      const result = await apply(body);
+      await append(ctx.store, 'admin', '', { changed: 'company-words' });
+      return result;
+    });
+  }
+  app.post('/v1/company-words', admin, async (request) => changeWords(request, wordsAddSchema, ({ terms }) => words.add(terms)));
+  app.post('/v1/company-words/remove', admin, async (request) => changeWords(request, wordsRemoveSchema, ({ terms }) => words.remove(terms)));
 
   app.get('/v1/assets', admin, async () => ({ assets: await listAssets(ctx) }));
   app.get('/v1/tools/new', admin, async () => ({ tools: await newTools(ctx) }));

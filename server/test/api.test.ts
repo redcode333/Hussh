@@ -124,7 +124,7 @@ describe(`cases and stats (${dialect})`, () => {
     ];
     for (const e of sent) await laptop.send(e);
     const get = async (range: string) => (await fresh.admin('GET', `/v1/stats?range=${range}`)).json();
-    expect(await get('week')).toEqual({ exposure: 10, total: 4, allowed: 1, cleaned: 1, held: 1, blocked: 1, delta: -20 });
+    expect(await get('week')).toEqual({ exposure: 10, total: 4, allowed: 1, cleaned: 1, held: 1, blocked: 1, delta: -20, filesCleaned: 0 });
     expect(await get('month')).toMatchObject({ exposure: 14, total: 5, allowed: 2, delta: 14 });
     await fresh.stop();
   });

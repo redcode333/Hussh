@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CaseView } from '../src/api.ts';
 import { barcode, chipOf, deltaTone, describeItem, greeting, summaryLine, titleOf } from '../src/words.ts';
 
-const stats = { exposure: 10, total: 50, allowed: 35, cleaned: 12, held: 2, blocked: 1, delta: -3 };
+const stats = { exposure: 10, total: 50, allowed: 35, cleaned: 12, held: 2, blocked: 1, delta: -3, filesCleaned: 0 };
 const one: CaseView = {
   id: '1', kind: 'whispers', pseudonymousUser: 'u-abc', destination: 'chatgpt.com', assets: ['payment-engine'], status: 'open',
   expected: false, score: 76, shared: 4, total: 5, createdAt: '', updatedAt: '', team: 'payments', trigger: 'whispers',
@@ -71,5 +71,12 @@ describe('a file cleaned on a laptop', () => {
   it('says what kind it was and what was in it', () => {
     const data = { kind: 'file', action: 'cleaned', findings: ['email'], file: { type: 'csv', size: '1-10MB', before: 100, counts: { email: 8 } } };
     expect(describeItem({ type: 'event', data }).text).toBe('File cleaned on the laptop (csv, 1-10MB), email address');
+  });
+});
+
+describe('a file that had nothing to clean', () => {
+  it('is not called cleaned', () => {
+    const data = { kind: 'file', action: 'allowed', findings: [], file: { type: 'txt', size: '<100KB', before: 0, counts: {} } };
+    expect(describeItem({ type: 'event', data }).text).toBe('File checked on the laptop (txt, <100KB), nothing to clean');
   });
 });

@@ -6,7 +6,7 @@ import {
   detect, fingerprint, mask, score,
   type CompanyList, type Finding, type FindingType, type MaskSession, type Severity,
 } from '@hussh/engine';
-import { strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import mammoth from 'mammoth';
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
@@ -74,6 +74,10 @@ export interface Cleaned {
   after: number;
   kept: string;
   note?: string;
+  /** Nothing to hide was found, so there is no need for a copy. */
+  clean: boolean;
+  /** Files in a zip that could not be read. */
+  unchecked: number;
   /** Placeholders this copy uses. */
   placeholders: string[];
 }
@@ -221,6 +225,28 @@ function scrubCsv(text: string, tab: boolean, scan: Scan, progress?: Options['pr
   return Papa.unparse(rows, { delimiter: parsed.meta.delimiter, newline: parsed.meta.linebreak });
 }
 
+/** Parts of an Office file that the cleaned copy drops, but that go out with the original. */
+const HIDDEN = /^(?:docProps\/.*|xl\/(?:comments|threadedComments\/|persons\/).*|word\/(?:comments|header|footer|footnotes|endnotes)[^/]*)\.xml$/;
+const ENTITIES: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
+/** What is in those parts counts as found: the original must not be called safe. */
+function scanHidden(bytes: Uint8Array, scan: Scan): void {
+  let parts: Record<string, Uint8Array>;
+  try {
+    parts = unzipSync(bytes, { filter: (file) => HIDDEN.test(file.name) });
+  } catch {
+    throw new Unreadable('Could not open this file (is it damaged or password protected?)');
+  }
+  for (const part of Object.values(parts)) {
+    const text = strFromU8(part)
+      // Runs of one word go back together; every other tag ends a line.
+      .replace(/<\/(?:\w+:)?[rt]>|<(?:\w+:)?[rt](?:\s[^>]*)?>/g, '')
+      .replace(/<[^>]*>/g, '\n')
+      .replace(/&(lt|gt|quot|apos|amp);/g, (_, name: string) => ENTITIES[name]!);
+    scan.scrub(text);
+  }
+}
+
 /** A new workbook holding only the values: no comments, links, names, properties or cached results. */
 function cleanWorkbook(bytes: Uint8Array, scan: Scan, progress?: Options['progress']): Uint8Array {
   inspect(bytes);
@@ -257,6 +283,8 @@ function cleanWorkbook(bytes: Uint8Array, scan: Scan, progress?: Options['progre
     XLSX.utils.book_append_sheet(out, copy, safe ? name : `Sheet ${index + 1} (renamed)`);
     progress?.((index + 1) / book.SheetNames.length);
   });
+  // After the cells, so that their placeholders are numbered first.
+  scanHidden(bytes, scan);
   return new Uint8Array(XLSX.write(out, { type: 'buffer', bookType: 'xlsx', compression: true }) as Buffer);
 }
 
@@ -376,7 +404,11 @@ async function cleanOne(
   switch (kind) {
     case 'zip': return cleanZip(bytes, scan, depth, total, progress);
     case 'xlsx': return cleanWorkbook(bytes, scan, progress);
-    case 'docx':
+    case 'docx': {
+      const body = strToU8(scrubText(await documentText(kind, bytes), scan, progress));
+      scanHidden(bytes, scan);
+      return body;
+    }
     case 'pdf': return strToU8(scrubText(await documentText(kind, bytes), scan, progress));
     case 'csv': {
       const { text, encode } = decode(bytes);
@@ -399,7 +431,7 @@ const KEPT: Record<Kind, string> = {
   json: 'Same format. Only the values found were masked.',
   yaml: 'Same format. Only the values found were masked.',
   csv: 'Same columns and rows. Only cells with findings changed.',
-  xlsx: 'Same sheets, rows and columns. Formulas kept as text; comments and styling left out.',
+  xlsx: 'Values only, comments and styling not kept. Same sheets, rows and columns; formulas as text.',
   docx: 'The body text. Pictures, headers, comments and layout are left out.',
   pdf: 'The text of each page. Pictures and layout are left out.',
   zip: 'The same files, each cleaned the same way.',
@@ -423,16 +455,21 @@ export async function cleanFile(name: string, bytes: Uint8Array, options: Option
   const scan = scanner(options);
   const total: Total = { files: 0, bytes: 0, skipped: 0 };
   const out = await cleanOne(kind, bytes, scan, 1, total, options.progress);
+  // A name can give away as much as what is in the file.
+  const target = ENV.test(name) ? outName(name) : outName(safeName(name, scan));
   const placeholders = [...scan.used];
   const notes = [
     ...(AS_TEXT.includes(kind) ? ['Cleaned as text — layout not kept'] : []),
     ...(total.skipped ? [`${total.skipped} ${total.skipped === 1 ? 'file' : 'files'} left out: Hussh cannot read ${total.skipped === 1 ? 'it' : 'them'}`] : []),
     ...(placeholders.length > FILL_BACK ? [`Very many values: only the first ${FILL_BACK.toLocaleString('en-US')} can be filled back into a reply`] : []),
   ];
+  const report = scan.report(options.salt);
   return {
-    outName: outName(name),
+    outName: target,
     bytes: out,
-    ...scan.report(options.salt),
+    ...report,
+    clean: Object.keys(report.counts).length === 0,
+    unchecked: total.skipped,
     kept: KEPT[kind],
     ...(notes.length ? { note: notes.join('. ') } : {}),
     placeholders: toKeep(placeholders),

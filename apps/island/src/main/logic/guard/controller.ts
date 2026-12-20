@@ -91,6 +91,8 @@ export function createGuard(deps: GuardDeps) {
   let published = '';
   let purged = now();
 
+  const find = (text: string): Finding[] => detect(text, { companyList: deps.rules().companyList });
+
   /** Everything that changes state goes through here, one at a time. */
   function run<T>(task: () => Promise<T> | T): Promise<T> {
     const result = queue.then(async () => {
@@ -295,7 +297,7 @@ export function createGuard(deps: GuardDeps) {
   async function copied(content: Clipping, hash: string, fromAi: boolean): Promise<void> {
     const filled = fromAi ? fillBack(content.text, vault.placeholders(now())) : { text: content.text, count: 0 };
     const original: Clipping = filled.count > 0 ? { text: filled.text } : content;
-    const findings = detect(original.text);
+    const findings = find(original.text);
     const patternless = filled.count === 0 && original.text.length > JUDGE_FROM_CHARS && ['low', 'medium'].includes(severityOf(findings));
     // Everything that can be hidden is, whatever the person later chooses to send.
     suspect = patternless ? { masked: cleaned(original.text, findings, allOf(findings), session).text, seen: new Set() } : null;
@@ -306,7 +308,7 @@ export function createGuard(deps: GuardDeps) {
 
     // A reply that was filled back stays on the clipboard as it came until the tool is left.
     const source = filled.count > 0 ? content.text : original.text;
-    const sourceFindings = filled.count > 0 ? detect(source) : findings;
+    const sourceFindings = filled.count > 0 ? find(source) : findings;
     const masked = cleaned(source, sourceFindings, allOf(sourceFindings), session);
     const whole = cleaned(original.text, findings, allOf(findings), session);
     card = {
@@ -407,7 +409,7 @@ export function createGuard(deps: GuardDeps) {
       if (!card || !dest) return;
       await apply({ type: 'allow-original', now: now() });
       // The reason is typed by hand, so it is masked like any other text.
-      record('exception', dest, mask(why, detect(why)).text.slice(0, 500));
+      record('exception', dest, mask(why, find(why)).text.slice(0, 500));
       flash = { seq: ++seq, kind: 'original', count: 0, score: 0 };
     }),
 

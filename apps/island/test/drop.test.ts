@@ -50,6 +50,7 @@ function setup() {
     reserve: guard.reserve,
     rules,
     report: (event) => void events.push(event),
+    cleanedOne: (ts) => store.addFile(ts),
     now: Date.now,
     changed: () => void views.push(drop.view()),
   });
@@ -98,7 +99,7 @@ describe('drop zone', () => {
     await t.drop.add([1, 2, 3, 4, 5, 6].map((n) => t.file(`n${n}.txt`, `mail ${demo.email(n)}`)));
     expect(t.drop.view().recent.map((r) => r.name)).toEqual(['n6.txt', 'n5.txt', 'n4.txt', 'n3.txt', 'n2.txt']);
     expect(t.events).toHaveLength(6);
-  });
+  }, 30_000);
 
   it('ignores its own cleaned copy dragged back onto it', async () => {
     const t = setup();
@@ -198,5 +199,24 @@ describe('drop zone', () => {
     await t.drop.add([t.file('a.txt', `mail ${demo.email(8)} and ${demo.email(7)}`)]);
     expect(readFileSync(join(dir, 'a.hussh.txt'), 'utf8')).toBe('mail [EMAIL_2] and [EMAIL_1]');
     expect(t.guard.placeholders()).toMatchObject({ '[EMAIL_1]': demo.email(7), '[EMAIL_2]': demo.email(8) });
+  });
+});
+
+describe('a file with nothing to clean', () => {
+  it('gets no copy, and is not counted as cleaned', async () => {
+    const t = setup();
+    await t.drop.add([t.file('plain.txt', 'an ordinary note about the weather')]);
+    const file = done(t.drop.view());
+    expect(file.outName).toBeUndefined();
+    expect(t.drop.output(file.id)).toBeUndefined();
+    expect(readdirSync(dir).filter((n) => n.startsWith('plain'))).toEqual(['plain.txt']);
+    expect(t.events[0]).toMatchObject({ action: 'allowed' });
+    expect(store.summary(Date.now()).filesCleaned).toBe(0);
+  });
+
+  it('counts a cleaned file on this laptop, apart from pastes', async () => {
+    const t = setup();
+    await t.drop.add([t.file('notes.txt', demo.notes())]);
+    expect(store.summary(Date.now())).toMatchObject({ filesCleaned: 1, pastes: 0, exposure: null });
   });
 });

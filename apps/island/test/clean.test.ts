@@ -1,5 +1,5 @@
 import { createMaskSession, detect, rehydrate } from '@hussh/engine';
-import { strFromU8, strToU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
@@ -200,5 +200,39 @@ describe('what may leave the laptop', () => {
     expect(out.findings.find((f) => f.type === 'secret-assignment')?.fingerprint).toMatch(/^[0-9a-f]{64}$/);
     // Fingerprints only where the engine allows one.
     expect(out.findings.filter((f) => f.type === 'email').every((f) => !f.fingerprint)).toBe(true);
+  });
+});
+
+describe('a file with nothing in it', () => {
+  const plain = 'city,total\nPune,7\n';
+
+  it('says there is nothing to clean', async () => {
+    expect((await run('a.csv', plain)).clean).toBe(true);
+    expect((await run('a.csv', demo.csv())).clean).toBe(false);
+  });
+
+  it('is not clean when the value is only in a comment or a header', async () => {
+    const book = XLSX.utils.book_new();
+    const sheet = XLSX.utils.aoa_to_sheet([['city'], ['Pune']]);
+    (sheet['A2'] as XLSX.CellObject).c = [{ a: 'demo', t: `password=${demo.PASSWORD}` }];
+    XLSX.utils.book_append_sheet(book, sheet, 'Cities');
+    const xlsx = await run('a.xlsx', new Uint8Array(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer));
+    expect(xlsx.clean).toBe(false);
+    expect(xlsx.counts['secret-assignment']).toBe(1);
+
+    const parts = unzipSync(demo.docx(['Nothing here']));
+    parts['word/header1.xml'] = strToU8(`<w:hdr><w:p><w:r><w:t>Send it to ${demo.email(1)}</w:t></w:r></w:p></w:hdr>`);
+    const docx = await run('a.docx', zipSync(parts));
+    expect(docx.clean).toBe(false);
+    expect(docx.counts.email).toBe(1);
+  });
+
+  it('says what it could not check in a zip', async () => {
+    const out = await run('a.zip', demo.zip({ 'a.txt': strToU8('hello'), 'photo.png': new Uint8Array([1]) }));
+    expect(out).toMatchObject({ clean: true, unchecked: 1 });
+  });
+
+  it('says what a cleaned workbook leaves behind', async () => {
+    expect((await run('a.xlsx', demo.xlsx())).kept).toContain('Values only, comments and styling not kept');
   });
 });

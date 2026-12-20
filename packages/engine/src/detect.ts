@@ -34,6 +34,7 @@ function scanView(view: View, input: string, options: DetectOptions): Finding[] 
       value: input.slice(start, end),
       canonical: hit.canonical ?? view.text.slice(hit.start, hit.end),
       source: view.source,
+      ...(hit.category ? { category: hit.category } : {}),
     };
   });
 }

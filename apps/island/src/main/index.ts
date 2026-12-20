@@ -180,6 +180,7 @@ function start(): void {
     reserve: guard.reserve,
     rules: () => sync.policy(),
     report,
+    cleanedOne: (ts) => store.addFile(ts),
     now: Date.now,
     changed: pushStatus,
   });
@@ -193,7 +194,15 @@ function start(): void {
     }
     pushStatus();
   };
-  const rules = (): void => void sync.refreshRules().catch(() => {});
+  // A new word list is compiled as soon as it arrives, not on the next paste.
+  let words = -1;
+  const loadWords = (): void => {
+    const companyList = sync.policy().companyList;
+    if ((companyList?.version ?? 0) === words) return;
+    words = companyList?.version ?? 0;
+    warmUp({ companyList });
+  };
+  const rules = (): void => void sync.refreshRules().then(loadWords, () => {});
 
   // One look at a time: a slow one must not pile up others behind it.
   let looking = false;
@@ -341,7 +350,7 @@ function start(): void {
   }
   // Warm the engine after the window is up, so the first real paste is fast.
   setImmediate(() => {
-    warmUp();
+    loadWords();
     const next = (): void => void look().finally(() => setTimeout(next, pollMs(guard.watchingPaste())));
     next();
     setInterval(watchKeys, KEYS_MS);

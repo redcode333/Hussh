@@ -8,6 +8,9 @@ const DAYS = { week: 7, month: 30 } as const;
 const sent = (rows: { payload: string }[]): EventInput[] =>
   rows.map((r) => JSON.parse(r.payload) as EventInput).filter((e) => !e.file);
 
+const cleanedFiles = (rows: { payload: string }[]): EventInput[] =>
+  rows.map((r) => JSON.parse(r.payload) as EventInput).filter((e) => e.file && e.action === 'cleaned');
+
 /**
  * exposure: the average risk that actually reached AI tools, counting an allowed
  * event at its score and a cleaned, held or blocked one as 0. delta compares it
@@ -25,6 +28,7 @@ export async function deviceSummary({ store: { db, t } }: Context, deviceId: str
     exposure: events.length ? exposure(events) : null,
     pastes: events.length,
     cleaned: events.filter((e) => e.action === 'cleaned').length,
+    filesCleaned: cleanedFiles(rows).filter((e) => Date.parse(e.ts) >= since).length,
   };
 }
 
@@ -44,5 +48,6 @@ export async function stats({ store: { db, t } }: Context, range: keyof typeof D
     held: count('held'),
     blocked: count('blocked'),
     delta: exposure(current) - exposure(previous),
+    filesCleaned: cleanedFiles(rows).filter((e) => Date.parse(e.ts) > now - span && Date.parse(e.ts) <= now).length,
   };
 }

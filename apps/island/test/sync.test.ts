@@ -63,7 +63,7 @@ describe('own summary', () => {
     expect(client.summary()).toBeNull();
     await client.send(event({ score: 60 }));
     await client.refreshSummary();
-    expect(client.summary()).toEqual({ exposure: 60, pastes: 1, cleaned: 0, whispers: [], syncedAt: now, offline: false });
+    expect(client.summary()).toEqual({ exposure: 60, pastes: 1, cleaned: 0, filesCleaned: 0, whispers: [], syncedAt: now, offline: false });
 
     const synced = now;
     up = false;

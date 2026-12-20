@@ -13,7 +13,7 @@ import { forTeam, readPolicy } from '../services/policy.ts';
 import { eventSchema, registerSchema } from '../services/schemas.ts';
 import { refuseRawData } from './guarded.ts';
 
-export function deviceRoutes(app: FastifyInstance, { ctx, config, sessions, limits }: Deps): void {
+export function deviceRoutes(app: FastifyInstance, { ctx, config, sessions, limits, words }: Deps): void {
   const perMinute = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 minute' } } });
 
   app.post('/v1/devices/register', perMinute(limits.register), async (request, reply) => {
@@ -34,6 +34,9 @@ export function deviceRoutes(app: FastifyInstance, { ctx, config, sessions, limi
     if (forbidden.length > 0) {
       throw new HttpError(400, 'fingerprint_not_allowed', `No fingerprints for: ${[...new Set(forbidden)].join(', ')}`);
     }
+    // A laptop with an old word list may still have a company term in its text.
+    if (event.maskedPreview) event.maskedPreview = (await words.mask(event.maskedPreview)).slice(0, 500);
+    if (event.reason) event.reason = (await words.mask(event.reason)).slice(0, 500);
     return reply.status(201).send(await ctx.lock(() => ingest(ctx, device, event)));
   });
 
@@ -66,11 +69,12 @@ export function deviceRoutes(app: FastifyInstance, { ctx, config, sessions, limi
     const team = admin ? undefined : (await requireDevice(ctx, request)).team;
     if (admin) requireAdmin(sessions, request);
     const { version, policy } = await readPolicy(ctx);
-    const etag = `"v${version}${team ? `-${encodeURIComponent(team)}` : ''}"`;
+    const companyList = team === undefined ? undefined : await words.deviceList();
+    const etag = `"v${version}${team ? `-${encodeURIComponent(team)}` : ''}${companyList ? `-w${companyList.version}` : ''}"`;
     reply.header('etag', etag);
     if (request.headers['if-none-match'] === etag) return reply.status(304).send();
     return team === undefined
       ? { version, ...policy }
-      : { version, ...forTeam(policy, team), fingerprintSalt: ctx.salt };
+      : { version, ...forTeam(policy, team), fingerprintSalt: ctx.salt, companyList };
   });
 }

@@ -17,6 +17,7 @@ export function Exposure({ range }: { range: Range }) {
             ['Clean as is', stats.allowed, ''],
             ['Cleaned by Hussh', stats.cleaned, 'green'],
             ['Held for review', held, 'red'],
+            ['Files cleaned', stats.filesCleaned, ''],
           ];
           return (
             <>
