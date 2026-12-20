@@ -19,7 +19,11 @@ export interface TrustEntry {
   name: string;
   accountType: AccountType;
   exposure: Exposure;
+  source?: string;
 }
+
+/** How the server marks a site it listed only because a laptop used it. */
+const SEEN = 'seen on a laptop';
 
 interface Tool {
   key: string;
@@ -76,10 +80,10 @@ export function classify(window: ForegroundWindow, trust: readonly TrustEntry[],
     return { key: 'company', name: tool_.name, domain, accountType: entry?.accountType ?? 'company', exposure: entry?.exposure ?? 0.4 };
   };
 
-  /** A registry entry that is not one of the built-in tools. Unchecked, it is still unknown. */
+  /** A registry entry that is not built in. One nobody has checked since a laptop found it is still unknown. */
   const fromRegistry = (entry: TrustEntry): Dest => {
     const dest = listed(entry.match, entry.name, [entry.match]);
-    return entry.accountType === 'unknown' ? { ...dest, key: 'unknown' } : dest;
+    return entry.source === SEEN && entry.accountType === 'unknown' ? { ...dest, key: 'unknown' } : dest;
   };
 
   if (host) {
