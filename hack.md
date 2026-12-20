@@ -1,7 +1,9 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish, step 6 Watchtower (feat/watchtower), LLM judge (feat/judge), drop zone (feat/drop-zone), company words (feat/company-words), Agent Guard (feat/agent-guard). Next: release.
+All steps merged; version 0.1.0. Manual checks of company words and of Agent Guard in a live Claude Code session are not recorded.
+
+Pull requests, all at https://github.com/redcode333/Hussh/pull/<number>: 1 setup, 3 engine, 4 engine gaps, 5 company word speed, 6 structure names, 7 auth detection, 8 server, 9 server hardening, 10 island UI, 11 clipboard guard, 12 island polish, 13 Watchtower, 14 LLM judge, 15 judge model, 16 drop zone, 17 company words, 18 Agent Guard, 19 Agent Guard tuning, RELEASE_NUMBER release.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -40,6 +42,9 @@ npm start -w @hussh/island            # runs the built app
 npm run demo -w @hussh/island    # Windows, after a build: drives the app for a minute, checks 14 steps, records docs/screens/
 npm run demo:drop -w @hussh/island    # Windows, after a build: drags a fake file in and the clean copy out, saves docs/screens/drop-zone.png
 node fixtures/make-files.ts           # fake files of every supported type, into fixtures/demo-files (not committed)
+npm run dist -w @hussh/island         # Windows installer, apps/island/dist/Hussh-Setup-0.1.0.exe
+npm run smoke -w @hussh/island        # after dist: runs the packaged app in a throwaway home folder
+npm run icons -w @hussh/island        # redraws build/icon.ico and tray.png from the owl
 ```
 - The clipboard is watched from start-up. The designed pill is the default; `HUSSH_BLUR=1` turns on system blur (square window, no morph).
 - To connect a server: tray icon, Settings, server address (`http://127.0.0.1:8080` locally) and the `ENROLMENT_CODE`. http is accepted only for this computer.
@@ -132,6 +137,8 @@ Then on a connected laptop: copy an invented paragraph of over 200 characters ab
 | ANCHOR_PATH | no | daily chain-head file, default `./anchors.log` |
 | HOST, PORT | no | default 127.0.0.1, 8080 |
 | COOKIE_SECURE | no | default true; false only for plain http |
+| TRUST_PROXY | no | default false; true behind a reverse proxy, so limits count per laptop |
+| NEW_SERVER_MASTER_KEY | rotation only | read by `server/scripts/rotate-key.ts` (`docs/deploy.md`) |
 | WATCHTOWER_DIR | no | built dashboard to serve, default `apps/watchtower/dist` |
 | POSTGRES_PASSWORD | compose | letters and digits |
 
@@ -147,6 +154,19 @@ Errors are `{error, code}`.
 Limits per minute per address: 300 overall, login 5, register 10, events 120. The judge asks the provider at most 60 times a minute for the whole organisation; cached answers do not count.
 
 ## Done
+
+### Step 9: release — 2026-12-20
+- Branch: `chore/release`
+- PR: PR_LINK
+- Built:
+  - NSIS installer, per user, unsigned; owl app and tray icon; "Start Hussh when I sign in" (off); uninstall removes the Agent Guard hook
+  - CI: builds the installer on Windows, installs it, runs it, uninstalls it, and uploads it; rotates the key and restores a backup in Docker
+  - Version 0.1.0, `CHANGELOG.md`, README, `docs/deploy.md`, `fixtures/demo-script.md`
+  - `TRUST_PROXY` and `server/scripts/rotate-key.ts`, both needed by the deployment guide
+- Decisions:
+  - No GitHub Release; the tag `v0.1.0` only.
+  - Electron is pinned to an exact version: electron-builder needs one.
+  - `npmRebuild` is off: the native modules ship Node-API binaries.
 
 ### Agent Guard tuning — 2026-12-20
 - Branch: `fix/agent-guard-tuning`
@@ -402,7 +422,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - macOS and Linux are untested. macOS needs accessibility and screen recording permissions.
 - Events are only sent from a registered laptop; nothing is queued before that.
 - "Open in company AI" appears only when an admin has set `companyTool` in the policy; the seed does not.
-- No packaging. `get-windows` and `koffi` are native modules, which packaging will have to unpack.
+- The installer is unsigned (SmartScreen warns) and there is no auto-update. No macOS build.
 - `npm audit` reports `tar` (high), used by `get-windows` to unpack its prebuilt binary at install time.
 - Not checked by hand: the tray menu, pause from the tray, display changes, the reduced-motion setting.
 
@@ -444,7 +464,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Whispers does not re-check old events when an asset is added, and shared pieces never expire. Name patterns match only the masked preview.
 - Assets can only be added through `PUT /v1/assets` or the seed; Watchtower shows them but does not edit them.
 - A new AI tool is listed only when the laptop knows its address: Chrome or Edge on Windows, or macOS.
-- No database migrations, no TLS (put a proxy in front, which also changes what rate limits see), the judge is off until an admin turns it on.
+- No database migrations, no TLS (put a proxy in front and set `TRUST_PROXY=true`), the judge is off until an admin turns it on.
 - Trust registry entries are unverified: every term is "unknown".
 
 ## Known gaps / limits (judge)
@@ -476,4 +496,5 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
 
 ## Next
-1. Release: Windows installer (electron-builder, per user, no admin), README with the 60-second demo and architecture diagram, docker compose deployment guide, demo script for the video, final hack.md.
+1. Record the two manual checks, and go through `fixtures/demo-script.md` once before filming.
+2. Publish a GitHub Release only when asked.
