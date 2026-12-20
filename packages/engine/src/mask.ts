@@ -21,7 +21,7 @@ const LABELS: Record<FindingType, string> = {
   'slack-token': 'KEY', 'google-api-key': 'KEY', 'openai-key': 'KEY', 'anthropic-key': 'KEY', jwt: 'KEY',
   'connection-string': 'CONNECTION', 'secret-assignment': 'SECRET', 'high-entropy': 'SECRET',
   email: 'EMAIL', phone: 'PHONE', card: 'CARD', pan: 'PAN', aadhaar: 'AADHAAR', ifsc: 'IFSC',
-  ipv4: 'IP', 'internal-host': 'HOST', codename: 'NAME', 'table-name': 'TABLE', 'api-path': 'PATH', 'graphql-type': 'TYPE', 'env-block': 'ENV', 'code-block': 'CODE',
+  ipv4: 'IP', 'internal-host': 'HOST', codename: 'NAME', 'table-name': 'TABLE', 'api-path': 'PATH', 'graphql-type': 'TYPE', 'auth-logic': 'AUTH', 'env-block': 'ENV', 'code-block': 'CODE',
 };
 
 export const createMaskSession = (): MaskSession => ({ vault: {}, placeholders: new Map(), counts: new Map() });

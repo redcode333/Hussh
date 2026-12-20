@@ -99,5 +99,30 @@ function graphqlTypes(text: string): Hit[] {
   return hits;
 }
 
+const SOURCE_FILE = /(?<![\w@.-])(?:[\w.-]{1,64}\/){0,8}[\w.-]{1,64}\.(?:[cm]?[jt]sx?|py|go|rb|java|kt|php|cs|rs|swift)(?![\w/])/g;
+const AUTH_WORD = /^(?:auth|authn|authz|authenticat\w*|authori[sz]\w*|oauth2?|login|signin|sessions?|jwt)$/;
+const AUTH_CODE: [string, RegExp][] = [
+  ['jwt.verify', /\bjwt\.verify(?=\s*\()/g],
+  ['passport', /\bpassport\.(?:use|authenticate|initialize|session)(?=\s*\()/g],
+  ['bcrypt.compare', /\bbcrypt\.compare(?:Sync)?(?=\s*\()/g],
+  ['oauth-client', /\bnew\s+(?:OAuth2Client|OAuth2Strategy|OAuth2)(?=\s*\()|\bclient_?id\b(?=[\s\S]{0,200}?\bredirect_?ur[il])/gi],
+];
+
+/** Split "userAuth/OAuthClient.ts" into lower-case words. */
+const words = (path: string): string[] =>
+  path.replace(/OAuth/g, 'Oauth').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/);
+
+/** Sign-in code: files and folders named for it, and calls that check tokens or passwords. */
+function authLogic(text: string): Hit[] {
+  const hits: Hit[] = [];
+  for (const m of text.matchAll(SOURCE_FILE)) {
+    if (words(m[0]).some((w) => AUTH_WORD.test(w))) hits.push(piece('auth-logic', m.index, m[0]));
+  }
+  for (const [name, pattern] of AUTH_CODE) {
+    for (const m of text.matchAll(pattern)) hits.push(piece('auth-logic', m.index, m[0], name));
+  }
+  return hits;
+}
+
 /** Names that describe how a system is built. Low on their own; Whispers adds them up. */
-export const detectStructure = (text: string): Hit[] => [...tables(text), ...paths(text), ...graphqlTypes(text)];
+export const detectStructure = (text: string): Hit[] => [...tables(text), ...paths(text), ...graphqlTypes(text), ...authLogic(text)];
