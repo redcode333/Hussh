@@ -121,7 +121,7 @@ export function App({ api }: { api: HusshApi }) {
             <span className="title">{item ? nameOf(item.type) : 'Sensitive text'} {tool ? 'cleaned' : 'copied'}</span>
             <span className="small">
               {guard.held
-                ? `Held: policy blocks this for ${tool}`
+                ? `The original is held back from ${tool}`
                 : tool ? `Paste as usual: ${tool} gets the cleaned text` : 'Review it before it goes to an AI tool'}
             </span>
           </div>

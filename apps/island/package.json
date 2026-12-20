@@ -31,6 +31,6 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.json",
-    "screenshots": "node scripts/screenshots.mjs"
+    "demo": "node scripts/demo.mjs"
   }
 }

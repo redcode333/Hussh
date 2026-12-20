@@ -52,7 +52,7 @@ export function Clipboard({ guard, api }: { guard: State['guard']; api: HusshApi
               <span className="small">Risk if pasted now</span>
               <span className="big num" style={{ color: band.colour }}>{clip.score}</span>
             </div>
-            <span className="small right">{guard.held ? 'held by policy' : band.words}<br />was {clip.asCopied} as copied</span>
+            <span className="small right">{guard.held ? 'original held back' : band.words}<br />was {clip.asCopied} as copied</span>
           </div>
           <div className="track"><div className="bar" style={{ width: `${clip.score}%`, backgroundColor: band.colour }} /></div>
           <pre className="preview">{clip.preview}</pre>
