@@ -74,7 +74,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ### Step 3: island UI — 2026-12-20
 - Branch: `feat/island-ui`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/10
 - Built:
   - Electron + electron-vite + React app: frameless, transparent, always on top, top centre, click-through outside the island, tray menu (Open, Pause for 15 min, Settings, Quit)
   - Pill, caught and open states with Home, Clipboard, Drop zone and Agents tabs, motion and owl moods from `design/`
