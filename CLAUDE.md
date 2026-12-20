@@ -14,6 +14,30 @@ A desktop app with a liquid-glass island at the top of the screen. It watches th
 4. Use only fake data in demos and tests. Never commit real keys.
 5. No `Co-Authored-By` or collaborator lines in commit messages.
 
+## How we work
+
+### Branching and commits
+- Never commit to main. One branch per step: `feat/<name>` (e.g. `feat/engine`). Branch from the latest main.
+- Small commits with clear messages (`feat:`, `fix:`, `test:`, `docs:`, `chore:`). No `Co-Authored-By` or collaborator lines.
+- When a step is done: run all tests, push the branch, open a pull request into main with `gh pr create`, then merge it with `gh pr merge --squash --delete-branch` only if every test passes. Pull main before the next step.
+
+### Quality
+- No mocks or fake implementations in product code. Every feature must really work end to end.
+- Fake data is allowed only in tests and in a clearly named demo fixtures folder (`fixtures/`), and must never look like a real secret format that GitHub would flag (use obviously fake values).
+- Every module gets real tests (vitest). A step is not done until its tests pass.
+- TypeScript strict mode everywhere. No `any` unless commented why.
+- Never read, print or commit `.env` files or real keys.
+
+### hack.md (the project memory — keep it short and factual, no fluff)
+- Update `hack.md` at the end of EVERY step, before opening the PR, and commit it in that PR.
+- Structure:
+  1. "Status" — one line: which steps are merged, which is next.
+  2. "How to run" — exact commands that work right now (install, test, start each app).
+  3. "Done" — one block per step: date, branch, PR link, what was built (3–6 bullets), key decisions and why (1–3 bullets).
+  4. "Known gaps / limits" — honest list of what does NOT work yet.
+  5. "Next" — the exact next step.
+- Facts only. No marketing words. If something is half done, say so.
+
 ## Monorepo layout (to create)
 ```
 apps/island/        Electron + React + TypeScript (the employee app)
