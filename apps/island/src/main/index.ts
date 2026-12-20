@@ -180,6 +180,7 @@ function start(): void {
     reserve: guard.reserve,
     rules: () => sync.policy(),
     report,
+    cleanedOne: (ts) => store.addFile(ts),
     now: Date.now,
     changed: pushStatus,
   });

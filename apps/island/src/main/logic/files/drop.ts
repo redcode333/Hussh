@@ -28,6 +28,8 @@ export interface DropDeps {
   reserve(map: Vault): Promise<boolean>;
   rules(): { bands: Bands; fingerprintSalt: string };
   report(event: FileEvent): void;
+  /** A cleaned copy was written: counted apart from pastes. */
+  cleanedOne(ts: number): void;
   now(): number;
   changed(): void;
 }
@@ -94,14 +96,18 @@ export function createDropZone(deps: DropDeps) {
       if (!info?.isFile()) throw new Error('Hussh can only read files, not folders');
       if (info.size > LIMITS.fileBytes) throw new Error('This file is larger than 50 MB');
       const result = await scanned(path, name, mine);
-      const out = await writeCopy(dirname(path), result.outName, result.bytes);
+      const out = result.clean ? null : await writeCopy(dirname(path), result.outName, result.bytes);
       const id = randomUUID();
-      outputs.set(id, out);
+      if (out) outputs.set(id, out);
+      // A copy not made has no layout to speak of; what was not looked at still matters.
+      const note = out ? result.note : ['pdf', 'docx', 'xlsx'].includes(typeOf(name)) ? 'Text in pictures is not read' : undefined;
       const file: DoneFile = {
-        id, name, outName: basename(out), before: result.before, after: result.after,
+        id, name, before: result.before, after: result.after,
+        ...(out ? { outName: basename(out) } : {}),
+        ...(result.unchecked ? { unchecked: result.unchecked } : {}),
         counts: Object.entries(result.counts).map(([type, count]) => ({ type: type as FindingType, count })).sort((a, b) => b.count - a.count),
         kept: result.kept,
-        ...(result.note ? { note: result.note } : {}),
+        ...(note ? { note } : {}),
       };
       recent = [{ id, name, before: file.before, after: file.after }, ...recent].slice(0, RECENT);
       deps.report({
@@ -110,10 +116,11 @@ export function createDropZone(deps: DropDeps) {
         findings: result.findings.slice(0, 500),
         score: result.after,
         band: bandOf(result.after, deps.rules().bands),
-        action: file.counts.length > 0 ? 'cleaned' : 'allowed',
+        action: out ? 'cleaned' : 'allowed',
         ts: new Date(deps.now()).toISOString(),
         file: { type: typeOf(name), size: sizeBucket(result.size), before: result.before, counts: result.counts },
       });
+      if (out) deps.cleanedOne(deps.now());
       show({ phase: 'done', file });
     } catch (error) {
       if (mine !== turn || error instanceof Cancelled) return;

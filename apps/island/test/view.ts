@@ -23,5 +23,5 @@ export const doneFile = (over: Partial<DoneFile> = {}): DoneFile => ({
 });
 
 export const summary = (over: Partial<Summary> = {}): Summary => ({
-  exposure: null, pastes: 0, cleaned: 0, destinations: [], whispers: [], syncedAt: null, offline: false, ...over,
+  exposure: null, pastes: 0, cleaned: 0, filesCleaned: 0, destinations: [], whispers: [], syncedAt: null, offline: false, ...over,
 });

@@ -14,7 +14,10 @@ export interface RecentFile {
 }
 
 export interface DoneFile extends RecentFile {
-  outName: string;
+  /** Absent when there was nothing to clean, and so no copy. */
+  outName?: string;
+  /** Files in a zip that could not be read. */
+  unchecked?: number;
   counts: TypeCount[];
   /** What stayed as it was. */
   kept: string;

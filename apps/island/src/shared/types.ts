@@ -4,7 +4,7 @@ import type { DropView } from './drop.ts';
 export type AccountType = 'company' | 'consumer' | 'personal' | 'unknown';
 
 /** This laptop's own count of today. */
-export type LocalSummary = Pick<Summary, 'exposure' | 'pastes' | 'cleaned' | 'destinations'>;
+export type LocalSummary = Pick<Summary, 'exposure' | 'pastes' | 'cleaned' | 'filesCleaned' | 'destinations'>;
 
 export interface Summary {
   whispers: WhispersProgress[];
@@ -15,6 +15,8 @@ export interface Summary {
   exposure: number | null;
   pastes: number;
   cleaned: number;
+  /** Files cleaned in the drop zone today. */
+  filesCleaned: number;
   destinations: { name: string; pastes: number; risk: number }[];
 }
 
@@ -92,6 +94,7 @@ export interface DeviceSummary {
   exposure: number | null;
   pastes: number;
   cleaned: number;
+  filesCleaned: number;
   whispers: WhispersProgress[];
   syncedAt: number;
   offline: boolean;

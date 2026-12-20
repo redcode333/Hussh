@@ -85,6 +85,8 @@ export interface Stats {
   held: number;
   blocked: number;
   delta: number;
+  /** Cleaned in the drop zone, not sent anywhere: apart from pastes. */
+  filesCleaned: number;
 }
 export interface Asset {
   name: string;

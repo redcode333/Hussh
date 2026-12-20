@@ -270,3 +270,36 @@ describe('settings', () => {
     expect(screen.getByRole('status').textContent).toBe('wrong enrolment code');
   });
 });
+
+describe('files on the island', () => {
+  it('says a clean file is safe to upload as it is', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await open();
+    tab('Drop zone');
+    const file = doneFile({ outName: undefined, before: 0, after: 0, counts: [] });
+    await fake.push({ drop: { phase: 'done', file, recent: [file] } });
+    expect(screen.getByText('Nothing sensitive found, safe to upload as is')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Drag cleaned file into AI' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show in folder' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Drop another' })).toBeTruthy();
+  });
+
+  it('does not call a zip safe when part of it was not checked', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await open();
+    tab('Drop zone');
+    const file = doneFile({ outName: undefined, before: 0, after: 0, counts: [], unchecked: 2 });
+    await fake.push({ drop: { phase: 'done', file, recent: [file] } });
+    expect(screen.getByText('Nothing sensitive found in the files Hussh can read')).toBeTruthy();
+    expect(screen.queryByText(/safe to upload/)).toBeNull();
+  });
+
+  it('counts files cleaned on Home, apart from pastes', async () => {
+    render(<App api={bridge(summary({ exposure: 10, pastes: 2, cleaned: 1, filesCleaned: 3 })).api} />);
+    await open();
+    expect(await screen.findByText('2 pastes · 1 cleaned')).toBeTruthy();
+    expect(screen.getByText('3 files cleaned')).toBeTruthy();
+  });
+});
