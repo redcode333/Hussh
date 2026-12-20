@@ -73,7 +73,7 @@ Uses the fake key and the local page in `fixtures/`. Nothing leaves the computer
 10. Real site (needs an account, sends only `[KEY_1]`): in Chrome or Edge open an existing conversation on chatgpt.com whose tab is named after the chat. Copy the key in Notepad, click into the message box: the island says "ChatGPT is in front", Ctrl+V shows `[KEY_1]`. Delete it without sending.
 
 ## Manual check: LLM judge with a real key
-Not done yet: no real provider key has been used. All tests run against a local fake provider.
+Done by hand on 2026-12-20, Windows laptop, Gemini: "Test connection" passed; the island cleaned a fake API key in the local AI page; Gemini labelled an invented acquisition text "Looks like an acquisition"; the pastes appeared in Watchtower. Automated tests use a local fake provider.
 
 In Watchtower: Settings, LLM judge, provider "Google Gemini", paste the key, switch Enabled on, "Save judge", "Test connection".
 
@@ -127,9 +127,9 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
   - Watchtower: judge form in Settings; labels in the audit log and case timeline; exposure change is amber (red from +10) when up, green when down
   - Seed: ChatGPT and Claude in use for a month, so only the unlisted site is new
 - Decisions:
-  - Default models: `gemini-flash-latest` (an alias Google moves), `openai/gpt-oss-20b` (Groq), `claude-opus-5-5`, `llama3.2`. The model is free text.
+  - Default models: `gemini-flash-latest` (an alias Google moves), `openai/gpt-oss-20b` (Groq), `claude-haiku-5-5`, `llama3.2`. The model is free text.
   - The API key is sealed with AES-256-GCM, sent only over https or to this machine, and dropped when the provider or address changes.
-  - With the default Anthropic model only: effort `low` and server-side refusal fallbacks.
+  - With the default Anthropic model only: effort `low`.
   - The paste is never delayed. Its event waits for the answer, and is sent without it if the app quits.
   - A paste with no pattern finding is recorded only when the judge labels it.
   - The model's reason is returned to the laptop but not stored or shown.
@@ -333,10 +333,10 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Trust registry entries are unverified: every term is "unknown".
 
 ## Known gaps / limits (judge)
-- No real provider has answered yet: Gemini, Groq, OpenRouter, LM Studio, Anthropic and Ollama are tested only against a fake that answers in their shape. A fake Gemini key was rejected by Google as expected.
+- Only Gemini has been used with a real key. Groq, OpenRouter, LM Studio, Anthropic and Ollama are tested only against a fake that answers in their shape.
 - Latency with a real model is unmeasured. A model that takes over 4 s twice gives no label.
 - The label is a model's opinion: it can miss leaks and flag harmless text. Text in the paste can try to steer it; the worst outcome is no label.
-- Names of companies, people and products are not patterns, so they reach the provider as written.
+- Judge sees names that aren't in the company word list; strict orgs should use Ollama on their own server. The app loads no word list yet, so today that is every name.
 - Only pastes are judged: not files or agent requests. It does not open a case, hold or block.
 - The risk rises after the paste has already happened.
 - Where paste keys cannot be seen (not Windows), a long text is judged when the AI tool comes to the front.

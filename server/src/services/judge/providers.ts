@@ -11,7 +11,7 @@ export const DEFAULTS: Record<JudgeProvider, { model: string; baseUrl: string }>
   // An alias that Google moves to each new release.
   gemini: { model: 'gemini-flash-latest', baseUrl: 'https://generativelanguage.googleapis.com/v1beta' },
   openai: { model: 'openai/gpt-oss-20b', baseUrl: 'https://api.groq.com/openai/v1' },
-  anthropic: { model: 'claude-opus-5-5', baseUrl: 'https://api.anthropic.com' },
+  anthropic: { model: 'claude-haiku-5-5', baseUrl: 'https://api.anthropic.com' },
   ollama: { model: 'llama3.2', baseUrl: 'http://127.0.0.1:11434' },
 };
 
@@ -100,12 +100,10 @@ async function anthropic(request: Request): Promise<string> {
     messages: [{ role: 'user' as const, content: request.user }],
   };
   try {
-    // Effort and fallbacks are only sent with the model known to take them: the model is free text.
-    const reply = request.model === DEFAULTS.anthropic.model
-      ? await client.beta.messages.create({
-          ...base, output_config: { effort: 'low' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-        })
-      : await client.messages.create(base);
+    // Effort is only sent with the model known to take it: the model is free text.
+    const reply = await client.messages.create(
+      request.model === DEFAULTS.anthropic.model ? { ...base, output_config: { effort: 'low' } } : base,
+    );
     if (reply.stop_reason === 'refusal') throw new ProviderError('The model declined to answer');
     return reply.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
   } catch (error) {

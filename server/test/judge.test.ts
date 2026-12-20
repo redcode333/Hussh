@@ -32,7 +32,7 @@ describe('judge settings', () => {
     expect(reply).toMatchObject({ provider: 'gemini', model: '', baseUrl: '', apiKey: 'not set', enabled: false });
     expect(reply['defaults']).toMatchObject({
       gemini: { model: 'gemini-flash-latest' }, openai: { model: 'openai/gpt-oss-20b' },
-      anthropic: { model: 'claude-opus-5-5' }, ollama: { baseUrl: 'http://127.0.0.1:11434' },
+      anthropic: { model: 'claude-haiku-5-5' }, ollama: { baseUrl: 'http://127.0.0.1:11434' },
     });
   });
 
@@ -87,6 +87,14 @@ describe('test connection', () => {
     await test_();
     expect(llm.calls[0]!.headers['x-goog-api-key']).toBe(GOOD_KEY);
     expect(llm.calls[0]!.path).toBe('/models/gemini-flash-latest:generateContent');
+  });
+
+  it('asks the default Anthropic model for little effort, with nothing that model refuses', async () => {
+    await save({ provider: 'anthropic' });
+    await test_();
+    expect(llm.calls[0]!.body).toMatchObject({ model: 'claude-haiku-5-5', output_config: { effort: 'low' } });
+    expect(llm.calls[0]!.body).not.toHaveProperty('fallbacks');
+    expect(llm.calls[0]!.headers['anthropic-beta']).toBeUndefined();
   });
 
   it.each([

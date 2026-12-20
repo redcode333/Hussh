@@ -231,7 +231,7 @@ describe('LLM judge settings', () => {
     type('API key', GOOD_KEY);
     await saveForm();
     fireEvent.change(field('Provider'), { target: { value: 'anthropic' } });
-    expect(field('Model').placeholder).toBe('claude-opus-5-5');
+    expect(field('Model').placeholder).toBe('claude-haiku-5-5');
     expect(form().getByText(/needs its key typed again/)).toBeTruthy();
     fireEvent.change(field('Provider'), { target: { value: 'gemini' } });
     click('Remove key', form());
