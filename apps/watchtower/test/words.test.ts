@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseView } from '../src/api.ts';
-import { barcode, chipOf, deltaTone, describeItem, greeting, summaryLine, titleOf } from '../src/words.ts';
+import { barcode, chipOf, deltaTone, describeItem, greeting, summaryLine, titleOf, why } from '../src/words.ts';
 
 const stats = { exposure: 10, total: 50, allowed: 35, cleaned: 12, held: 2, blocked: 1, delta: -3, filesCleaned: 0 };
 const one: CaseView = {
@@ -51,6 +51,10 @@ describe('the words on the page', () => {
     expect(titleOf(held)).toBe('AWS key held before it was sent');
     expect(titleOf({ ...held, trigger: 'blocked', eventKind: 'file', findingTypes: ['email', 'phone'] })).toBe('File with email address and phone number blocked');
     expect(titleOf({ ...held, trigger: 'held', eventKind: 'agent', findingTypes: ['secret-assignment'] })).toBe('Coding agent stopped at a password or secret');
+    const agent = { ...held, trigger: 'held' as const, eventKind: 'agent' as const, findingTypes: [] };
+    expect(titleOf(agent)).toBe('Coding agent stopped');
+    expect(why(agent, 'Claude Code')).toBe('Hussh stopped Claude Code on the laptop before it could read or send secrets.');
+    expect(describeItem({ type: 'event', data: { kind: 'agent', action: 'held', findings: [], agent: { tool: 'Bash', counts: {} } } }).text).toBe('Agent use of Bash held on the laptop');
     expect(titleOf({ ...held, trigger: 'exception', findingTypes: ['email'] })).toBe('Original with email address sent with a reason');
     expect(chipOf({ ...held, status: 'closed', expected: true }).text).toBe('Expected');
   });

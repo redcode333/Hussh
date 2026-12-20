@@ -1,4 +1,5 @@
 import type { Band, FindingType, Severity } from '@hussh/engine';
+import type { AgentSetup, AgentView } from './agent.ts';
 import type { DropView } from './drop.ts';
 
 export type AccountType = 'company' | 'consumer' | 'personal' | 'unknown';
@@ -34,6 +35,7 @@ export interface Settings {
 export interface Status extends GuardView {
   notice: Notice | null;
   drop: DropView;
+  agent: AgentView;
 }
 
 /** Everything the renderer can ask of the main process. */
@@ -70,6 +72,11 @@ export interface HusshApi {
   showInFolder(id: string): Promise<void>;
   /** Start dragging a cleaned copy out of the island. */
   dragOut(id: string): void;
+  openSettings(): Promise<void>;
+  /** Whether Agent Guard is in Claude Code's settings, and what installing would add. */
+  agentSetup(): Promise<AgentSetup>;
+  installAgent(): Promise<AgentSetup>;
+  removeAgent(): Promise<AgentSetup>;
 }
 
 export type Exposure = 0.4 | 0.7 | 1;

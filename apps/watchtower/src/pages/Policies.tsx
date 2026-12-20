@@ -118,6 +118,10 @@ function Editor({ saved, teams }: { saved: Policy; teams: string[] }) {
         <span>Hold pastes to unknown AI tools</span>
         <Switch label="Hold pastes to unknown AI tools" on={policy.holdUnknownTools} onChange={(holdUnknownTools) => change({ holdUnknownTools })} />
       </div>
+      <div className="hold">
+        <span>Block coding agents when Hussh is not running</span>
+        <Switch label="Block coding agents when Hussh is not running" on={policy.failClosed === true} onChange={(failClosed) => change({ failClosed })} />
+      </div>
       <h2>Company AI tool</h2>
       <p className="muted">Where “Open in company AI” goes on a laptop. Leave both empty for none.</p>
       <div className="fields">

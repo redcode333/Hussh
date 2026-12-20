@@ -66,6 +66,7 @@ export function titleOf(c: CaseView): string {
     return c.shared >= c.total ? `${asset} is fully described` : nearlyWhole(c) ? `${asset} is almost fully described` : `${asset} is being described`;
   }
   const what = list(c.findingTypes);
+  if (c.eventKind === 'agent' && !c.findingTypes.length) return 'Coding agent stopped';
   if (c.eventKind === 'agent') return `Coding agent stopped at ${/^[aeiou]/i.test(what) ? 'an' : 'a'} ${what}`;
   if (c.trigger === 'exception') return `Original with ${what} sent with a reason`;
   if (c.eventKind === 'file') return `File with ${what} ${c.trigger === 'blocked' ? 'blocked' : 'held'}`;
@@ -107,6 +108,10 @@ export function why(c: CaseView, where: string, reason?: string): string {
     const rest = left > 0 ? ` ${plural(left, 'more piece')} would complete the picture.` : ' Every piece is there.';
     return `Each piece looked small on its own, but ${c.shared} of the ${c.total} pieces of ${c.assets[0] ?? 'one system'} have now reached ${where}.${rest}`;
   }
+  if (c.eventKind === 'agent') {
+    const found = c.findingTypes.length ? `: ${list(c.findingTypes)}` : '';
+    return `Hussh stopped ${where} on the laptop before it could read or send secrets${found}.`;
+  }
   if (c.trigger === 'exception') return `The original went to ${where}. The reason given: “${reason ?? 'none'}”`;
   return `Hussh stopped this on the laptop: ${list(c.findingTypes)}, on its way to ${where}. It was not sent.`;
 }
@@ -137,6 +142,10 @@ export function describeItem(item: Pick<TimelineItem, 'type' | 'data'>): { text:
   }
   const outcome = data.kind === 'exception' ? 'sent with a reason' : (OUTCOMES[data.action ?? ''] ?? data.action);
   const tone = data.action === 'held' || data.action === 'blocked' ? 'red' : data.action === 'cleaned' ? 'green' : 'amber';
+  if (data.agent) {
+    const held = data.action === 'held';
+    return { text: `Agent use of ${data.agent.tool} ${held ? 'held on the laptop' : 'allowed'}${found}`, tone: held ? 'red' : 'grey' };
+  }
   const heard = (data.judge ?? []).map((j) => HEARD[typeof j === 'string' ? j : j.category]).filter(Boolean);
   const judged = heard.length ? `, looks like ${heard.join(' and ')}` : '';
   return { text: `${KINDS[data.kind ?? ''] ?? 'Event'} ${outcome}${found}${judged}`, tone };

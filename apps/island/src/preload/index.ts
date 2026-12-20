@@ -31,6 +31,10 @@ const api: HusshApi = {
   resetDrop: () => ipcRenderer.invoke('reset-drop'),
   showInFolder: (id) => ipcRenderer.invoke('show-file', id),
   dragOut: (id) => ipcRenderer.send('drag-out', id),
+  openSettings: () => ipcRenderer.invoke('open-settings'),
+  agentSetup: () => ipcRenderer.invoke('agent-setup'),
+  installAgent: () => ipcRenderer.invoke('agent-install'),
+  removeAgent: () => ipcRenderer.invoke('agent-remove'),
 };
 
 contextBridge.exposeInMainWorld('hussh', api);

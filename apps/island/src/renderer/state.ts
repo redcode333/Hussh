@@ -1,4 +1,5 @@
 import type { Band } from '@hussh/engine';
+import { NO_AGENT, type AgentView } from '../shared/agent.ts';
 import { EMPTY_DROP, type DropView } from '../shared/drop.ts';
 import type { Notice, Status } from '../shared/types.ts';
 
@@ -10,8 +11,9 @@ export interface State {
   stage: 'pill' | 'caught' | 'open';
   tab: Tab;
   /** What the guard holds, as the main process last described it. */
-  guard: Omit<Status, 'notice' | 'flash' | 'surface' | 'drop'>;
+  guard: Omit<Status, 'notice' | 'flash' | 'surface' | 'drop' | 'agent'>;
   drop: DropView;
+  agent: AgentView;
   notice: Notice | null;
   /** What just happened, while the pill says so. */
   done: Flash | null;
@@ -28,10 +30,11 @@ export const initialState: State = {
   stage: 'pill', tab: 'home', notice: null, done: null, auto: false, seen: { flash: 0, surface: 0 },
   guard: { pausedUntil: null, clip: null, held: false, companyTool: null, judged: null },
   drop: EMPTY_DROP,
+  agent: NO_AGENT,
 };
 
-function received(state: State, { notice, flash, surface, drop, ...guard }: Status): State {
-  let next: State = { ...state, guard, notice, drop };
+function received(state: State, { notice, flash, surface, drop, agent, ...guard }: Status): State {
+  let next: State = { ...state, guard, notice, drop, agent };
   if (surface && surface.seq !== state.seen.surface) {
     next.seen = { ...next.seen, surface: surface.seq };
     if (surface.kind === 'caught' && next.stage === 'pill') next = { ...next, stage: 'caught', done: null };
@@ -85,7 +88,7 @@ export function moodFor(state: State, whispers = false): Mood {
     if (done.kind === 'original') return 'worried';
     return done.kind === 'pasted' ? riskMood(done.score) : 'happy';
   }
-  if (guard.held) return 'shush';
+  if (guard.held || (state.stage === 'pill' && state.agent.alert)) return 'shush';
   return whispers && guard.pausedUntil === null ? 'worried' : 'calm';
 }
 

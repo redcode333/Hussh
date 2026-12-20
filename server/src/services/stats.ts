@@ -4,9 +4,9 @@ import type { EventInput } from './schemas.ts';
 
 const DAYS = { week: 7, month: 30 } as const;
 
-/** A file cleaned in the drop zone has not reached an AI tool, so it is not a paste. */
+/** A file cleaned in the drop zone, or an agent's tool call, is not a paste. */
 const sent = (rows: { payload: string }[]): EventInput[] =>
-  rows.map((r) => JSON.parse(r.payload) as EventInput).filter((e) => !e.file);
+  rows.map((r) => JSON.parse(r.payload) as EventInput).filter((e) => !e.file && e.kind !== 'agent');
 
 const cleanedFiles = (rows: { payload: string }[]): EventInput[] =>
   rows.map((r) => JSON.parse(r.payload) as EventInput).filter((e) => e.file && e.action === 'cleaned');

@@ -73,29 +73,53 @@ function compile(list: CompanyList): Compiled {
   return entry;
 }
 
-/** Matches words and 2-3 word phrases against the hashed company list. */
+/** Where one word ends and the next begins inside "NorthwindLabsInc" or "XMLFalcon". */
+const CAMEL = /(?<=[\p{Ll}\p{N}])(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})/u;
+/** What may stand between the words of a term. A full stop only with nothing round it. */
+const BETWEEN = /^(?:[ \t_-]{0,4}|\.|\r?\n)$/;
+/** A term run together may have been written in this many parts. */
+const PARTS = 6;
+
+function parts(text: string): { word: string; index: number; end: number }[] {
+  return [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].flatMap((run) => {
+    let index = run.index;
+    return run[0].split(CAMEL).map((piece) => {
+      const part = { word: piece.toLowerCase(), index, end: index + piece.length };
+      index = part.end;
+      return part;
+    });
+  });
+}
+
+/** Matches words and phrases against the hashed company list, however they are joined. */
 export function detectCompanyTerms(text: string, list: CompanyList): Hit[] {
   if (list.hashes.length === 0) return [];
   const { seed, mightContain, confirm } = compile(list);
-  const words = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)];
-  const lower = words.map((word) => word[0].toLowerCase());
+  const words = parts(text);
   const hits: Hit[] = [];
   for (let i = 0; i < words.length; i++) {
-    let hash = seed;
-    let end = 0;
-    for (let j = i; j < i + 3; j++) {
-      const word = words[j];
-      if (!word) break;
-      if (j > i && !/^(?:[ \t_-]{1,4}|\r?\n)$/.test(text.slice(end, word.index))) break;
-      hash = fnv(lower[j] ?? '', j > i ? fnv(' ', hash) : hash);
-      end = word.index + word[0].length;
-      if (!mightContain(hash)) continue;
-      const phrase = lower.slice(i, j + 1).join(' ');
-      const category = confirm(phrase);
-      const start = words[i]?.index ?? 0;
-      // Never the word inside one of our own placeholders, such as [CUSTOMER_1].
-      if (category === false || (text[start - 1] === '[' && /^_\d+\]/.test(text.slice(end, end + 12)))) continue;
-      hits.push({ type: 'codename', severity: 'medium', start, end, canonical: phrase, ...(category ? { category } : {}) });
+    let spaced = seed;
+    let compact = seed;
+    for (let j = i; j < i + PARTS; j++) {
+      const part = words[j];
+      if (!part || (j > i && !BETWEEN.test(text.slice(words[j - 1]!.end, part.index)))) break;
+      spaced = fnv(part.word, j > i ? fnv(' ', spaced) : spaced);
+      compact = fnv(part.word, compact);
+      const forms: [number, string][] = [];
+      // As words (a term has at most three), and with everything between them removed.
+      if (j > i && j < i + 3) forms.push([spaced, ' ']);
+      forms.push([compact, '']);
+      for (const [hash, joint] of forms) {
+        if (!mightContain(hash)) continue;
+        const phrase = words.slice(i, j + 1).map((w) => w.word).join(joint);
+        const category = confirm(phrase);
+        const start = words[i]!.index;
+        const end = part.end;
+        // Never the word inside one of our own placeholders, such as [CUSTOMER_1].
+        if (category === false || (text[start - 1] === '[' && /^_\d+\]/.test(text.slice(end, end + 12)))) continue;
+        hits.push({ type: 'codename', severity: 'medium', start, end, canonical: phrase, ...(category ? { category } : {}) });
+        break;
+      }
     }
   }
   return hits;

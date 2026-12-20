@@ -10,4 +10,9 @@ export default tseslint.config(
     files: ['**/scripts/**/*.mjs'],
     languageOptions: { globals: { console: 'readonly', process: 'readonly', window: 'readonly', document: 'readonly', location: 'readonly', fetch: 'readonly', URL: 'readonly', setTimeout: 'readonly' } },
   },
+  // The Claude Code hook runs under plain Node.
+  {
+    files: ['hooks/**/*.mjs'],
+    languageOptions: { globals: { process: 'readonly', Buffer: 'readonly', AbortSignal: 'readonly' } },
+  },
 );

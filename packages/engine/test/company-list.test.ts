@@ -81,3 +81,28 @@ describe('terms with a category', () => {
     expect(JSON.stringify(list)).not.toMatch(/northwind|falcon|bluebird|asha|nimbus/i);
   });
 });
+
+describe('the compact form', () => {
+  const list = buildCompanyList([
+    { term: 'Northwind Labs', category: 'customer' },
+    { term: 'Project Falcon', category: 'project' },
+    'Bluebird',
+  ], salt);
+  const masked = (text: string) => mask(text, detect(text, { companyList: list }), createMaskSession()).text;
+
+  it.each([
+    ['NorthwindLabsInc signed', '[CUSTOMER_1]Inc signed'],
+    ['ask northwind-labs', 'ask [CUSTOMER_1]'],
+    ['open Project.Falcon', 'open [PROJECT_1]'],
+    ['acmeProjectFalconService', 'acme[PROJECT_1]Service'],
+    ['the BlueBird build', 'the [NAME_1] build'],
+    ['NORTHWIND.LABS', '[CUSTOMER_1]'],
+    ['north wind labs', '[CUSTOMER_1]'],
+  ])('matches %j', (text, expected) => {
+    expect(masked(text)).toBe(expected);
+  });
+
+  it('does not join across the end of a sentence', () => {
+    expect(masked('We finished the project. Falcon sightings rose.')).toBe('We finished the project. Falcon sightings rose.');
+  });
+});

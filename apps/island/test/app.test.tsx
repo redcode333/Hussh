@@ -4,7 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/renderer/App.tsx';
 import { Settings } from '../src/renderer/Settings.tsx';
 import type { HusshApi, Status, Summary } from '../src/shared/types.ts';
+import type { AgentSetup, AgentView } from '../src/shared/agent.ts';
 import { clip, doneFile, status, summary } from './view.ts';
+
+const SETUP = {
+  installed: false,
+  settingsPath: 'C:\\Users\\demo\\.claude\\settings.json',
+  backupPath: 'C:\\Users\\demo\\.claude\\settings.json.hussh-backup',
+  addition: '{\n  "hooks": { "PreToolUse": [] }\n}',
+};
+let agentSetup: AgentSetup = SETUP;
 
 /** A stand-in for the preload bridge, which needs Electron. */
 function bridge(today: Summary = summary()) {
@@ -37,6 +46,18 @@ function bridge(today: Summary = summary()) {
     resetDrop: record('resetDrop'),
     showInFolder: record('showInFolder'),
     dragOut: (id) => void calls.push(['dragOut', id]),
+    openSettings: record('openSettings'),
+    agentSetup: async () => agentSetup,
+    installAgent: async () => {
+      calls.push(['installAgent']);
+      agentSetup = { ...agentSetup, installed: true };
+      return agentSetup;
+    },
+    removeAgent: async () => {
+      calls.push(['removeAgent']);
+      agentSetup = { ...agentSetup, installed: false };
+      return agentSetup;
+    },
   };
   return { api, calls, push: (over: Partial<Status>) => act(async () => {
     // After the app has had its first answer, as in the real thing.
@@ -52,6 +73,7 @@ const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }))
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  agentSetup = SETUP;
 });
 
 describe('island', () => {
@@ -63,7 +85,7 @@ describe('island', () => {
     tab('Drop zone');
     expect(screen.getByText('Drop a file before you upload it to AI · nothing leaves this laptop')).toBeTruthy();
     tab('Agents');
-    expect(screen.getByText(/not built yet/)).toBeTruthy();
+    expect(screen.getByText('No agent has called yet')).toBeTruthy();
   });
 
   it('shows today, Whispers progress and when the server was last reached', async () => {
@@ -301,5 +323,76 @@ describe('files on the island', () => {
     await open();
     expect(await screen.findByText('2 pastes · 1 cleaned')).toBeTruthy();
     expect(screen.getByText('3 files cleaned')).toBeTruthy();
+  });
+});
+
+const holding: AgentView = {
+  state: 'listening', folder: 'payments-api', alert: true,
+  log: [
+    { ts: new Date(2026, 11, 20, 11, 42).getTime(), summary: 'read src/routes.ts', held: false },
+    { ts: new Date(2026, 11, 20, 11, 43).getTime(), summary: 'read .env', held: true },
+  ],
+  held: { title: 'Held a read of .env', detail: '3 secrets inside.' },
+};
+
+describe('coding agents', () => {
+  it('says so on the pill when something was just held, with the owl hushing', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await fake.push({ agent: holding });
+    const pill = screen.getByRole('button', { name: 'Open Hussh' });
+    expect(pill.textContent).toContain('Agent held');
+    expect(pill.textContent).toContain('payments-api');
+    expect(pill.querySelector('[data-mood="shush"]')).toBeTruthy();
+    await fake.push({ agent: { ...holding, alert: false } });
+    expect(screen.getByRole('button', { name: 'Open Hussh' }).textContent).toContain('Protected');
+  });
+
+  it('lists what the agent did and why something was held', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await fake.push({ agent: holding });
+    await open();
+    tab('Agents');
+    expect(screen.getByText('Claude Code in payments-api')).toBeTruthy();
+    expect(screen.getByText('Held a read of .env')).toBeTruthy();
+    expect(screen.getByText(/3 secrets inside/)).toBeTruthy();
+    expect(screen.getByText('read src/routes.ts').parentElement?.textContent).toContain('allowed');
+    expect(screen.getByText('read .env').parentElement?.textContent).toContain('held');
+    expect(screen.getByText('Listening on 127.0.0.1:47821')).toBeTruthy();
+  });
+
+  it('offers to set up, and says when nothing can be checked', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await open();
+    tab('Agents');
+    await click('Set up in Settings');
+    expect(fake.calls).toContainEqual(['openSettings']);
+    await fake.push({ agent: { ...holding, state: 'error', folder: null, log: [], held: null, alert: false } });
+    expect(screen.getByText(/Another program is using port 47821/)).toBeTruthy();
+  });
+
+  it('installs only after showing what will change and being told to', async () => {
+    const fake = bridge();
+    render(<Settings api={fake.api} />);
+    await screen.findByRole('button', { name: 'Install Agent Guard for Claude Code' });
+    await click('Install Agent Guard for Claude Code');
+    expect(fake.calls).not.toContainEqual(['installAgent']);
+    expect(screen.getByTestId('addition').textContent).toContain('PreToolUse');
+    expect(screen.getByText(/settings\.json\.hussh-backup/)).toBeTruthy();
+    await click('Cancel');
+    await click('Install Agent Guard for Claude Code');
+    await click('Add to Claude Code');
+    expect(fake.calls).toContainEqual(['installAgent']);
+    await click('Remove Agent Guard');
+    expect(fake.calls).toContainEqual(['removeAgent']);
+  });
+
+  it('will not offer to change a file it cannot read', async () => {
+    agentSetup = { ...SETUP, problem: 'Hussh cannot read your settings.json as JSON, so it will not change it.' };
+    render(<Settings api={bridge().api} />);
+    expect(await screen.findByText(/will not change it/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Install Agent Guard for Claude Code' })).toBeNull();
   });
 });
