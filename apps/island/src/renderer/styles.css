@@ -140,6 +140,7 @@ body.settings-page { background: #F5F5F6; }
 .settings pre { margin: 0; padding: 10px; background: #fff; border-radius: 10px; max-width: 100%; box-sizing: border-box; overflow: auto; user-select: text; }
 .settings .path { user-select: text; overflow-wrap: anywhere; }
 .settings .buttons { display: flex; gap: 8px; }
+.settings label.check { flex-direction: row; align-items: center; gap: 8px; }
 @media (prefers-reduced-motion: reduce) {
   .enter, .owl, .owl svg [fill] { animation: none !important; }
   .island, .press, .thumb, .knob, .switch, .bar, .num { transition: none; }

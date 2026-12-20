@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir, hostname, release, userInfo } from 'node:os';
 import { warmUp } from '@hussh/engine';
+import trayPath from '../../build/tray.png?asset';
 import hookSource from '../../../../hooks/hussh-pretooluse.mjs?raw';
 import workerPath from './logic/files/worker.ts?modulePath';
 import {
@@ -9,7 +11,7 @@ import {
 } from 'electron';
 import type { Notice, Status } from '../shared/types.ts';
 import { createAgentGuard } from './logic/agent/bridge.ts';
-import { agentSetup, copyScript, installGuard, removeGuard } from './logic/agent/install.ts';
+import { agentSetup, copyScript, installGuard, removeGuard, uninstallGuard } from './logic/agent/install.ts';
 import { createDropZone } from './logic/files/drop.ts';
 import { createScanner } from './logic/files/scanner.ts';
 import { createGuard } from './logic/guard/controller.ts';
@@ -25,7 +27,6 @@ import { MARGIN, overIsland, planResize, topCentre, windowSize, type Size } from
 import { createClipboard } from './native/clipboard.ts';
 import { createForeground } from './native/foreground.ts';
 import { loadKeys } from './native/keys.ts';
-import { trayBitmap } from './tray-icon.ts';
 
 const SERVER_MS = 30_000;
 const RULES_MS = 5 * 60_000;
@@ -107,8 +108,23 @@ function openSettings(): void {
   load(settingsWindow, 'settings');
 }
 
+const owlIcon = () => nativeImage.createFromBuffer(readFileSync(trayPath), { scaleFactor: 2 });
+
+/** Claude Code's settings and the copy of the hook they name. */
+const claudePaths = () => ({
+  settings: join(homedir(), '.claude', 'settings.json'),
+  script: join(homedir(), '.hussh', 'hussh-pretooluse.mjs'),
+  source: hookSource,
+});
+
+const startup = () => ({
+  // A development build would register Electron itself.
+  available: app.isPackaged,
+  on: app.isPackaged && app.getLoginItemSettings().openAtLogin,
+});
+
 function createTray(pause: () => void): void {
-  tray = new Tray(nativeImage.createFromBitmap(trayBitmap(32), { width: 32, height: 32, scaleFactor: 2 }));
+  tray = new Tray(owlIcon());
   tray.setToolTip('Hussh');
   const open = () => {
     island?.show();
@@ -197,11 +213,7 @@ function start(): void {
     now: Date.now,
     changed: pushStatus,
   });
-  const claude = {
-    settings: join(homedir(), '.claude', 'settings.json'),
-    script: join(homedir(), '.hussh', 'hussh-pretooluse.mjs'),
-    source: hookSource,
-  };
+  const claude = claudePaths();
 
   const poll = async (): Promise<void> => {
     await sync.refreshSummary();
@@ -262,6 +274,12 @@ function start(): void {
   handle('agent-remove', () => {
     removeGuard(claude);
     return agentSetup(claude);
+  });
+
+  handle('startup', () => startup());
+  handle('set-startup', (on: unknown) => {
+    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: on === true });
+    return startup();
   });
 
   handle('set-hidden', (hidden: number[]) => guard.setHidden(Array.isArray(hidden) ? hidden : []));
@@ -326,7 +344,7 @@ function start(): void {
   ipcMain.on('drag-out', (event, id: unknown) => {
     const path = drop.output(String(id));
     if (!ours(event) || !path) return;
-    event.sender.startDrag({ file: path, icon: nativeImage.createFromBitmap(trayBitmap(32), { width: 32, height: 32, scaleFactor: 2 }) });
+    event.sender.startDrag({ file: path, icon: owlIcon() });
   });
 
   const takeMouse = (on: boolean): void => {
@@ -420,7 +438,12 @@ function start(): void {
   });
 }
 
-if (!app.requestSingleInstanceLock()) {
+// Run by the uninstaller: clean up and leave, without opening anything.
+if (process.argv.includes('--remove-agent-guard')) {
+  uninstallGuard(claudePaths());
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: false });
+  app.exit(0);
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('web-contents-created', (_event, contents) => {

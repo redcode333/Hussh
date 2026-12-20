@@ -86,7 +86,7 @@ describe('against a real server', () => {
       ANCHOR_PATH: join(dir, 'anchors.log'),
       HOST: '127.0.0.1',
       PORT: 0,
-      COOKIE_SECURE: 'false',
+      COOKIE_SECURE: 'false', TRUST_PROXY: 'false',
       WATCHTOWER_DIR: join(dir, 'no-web'),
     });
     base = await server.app.listen({ host: '127.0.0.1', port: 0 });

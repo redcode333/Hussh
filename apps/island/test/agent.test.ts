@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAgentGuard } from '../src/main/logic/agent/bridge.ts';
-import { agentSetup, installGuard, removeGuard } from '../src/main/logic/agent/install.ts';
+import { agentSetup, installGuard, removeGuard, uninstallGuard } from '../src/main/logic/agent/install.ts';
 import { PASSWORD } from '../../../fixtures/make-files.ts';
 
 const HOOK = join(dirname(fileURLToPath(import.meta.url)), '../../../hooks/hussh-pretooluse.mjs');
@@ -277,6 +277,24 @@ describe('installing into Claude Code', () => {
     expect(json(at.settings).hooks.PreToolUse).toHaveLength(1);
     removeGuard(at);
     expect(existsSync(at.settings)).toBe(false);
+  });
+
+  it('leaves nothing behind when Hussh is uninstalled', () => {
+    const at = paths(theirs);
+    installGuard(at);
+    writeFileSync(join(dirname(at.script), 'agent.json'), '{"token":"x"}');
+    uninstallGuard(at);
+    expect(readFileSync(at.settings, 'utf8')).toBe(theirs);
+    expect(existsSync(dirname(at.script))).toBe(false);
+    uninstallGuard(at);
+  });
+
+  it('keeps the hook on disk if the settings that name it cannot be rewritten', () => {
+    const at = paths(theirs);
+    installGuard(at);
+    writeFileSync(at.settings, '{ // edited since\n}');
+    uninstallGuard(at);
+    expect(existsSync(at.script)).toBe(true);
   });
 
   it('leaves a file it cannot read exactly as it is', () => {

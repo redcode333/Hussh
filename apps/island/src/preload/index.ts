@@ -35,6 +35,8 @@ const api: HusshApi = {
   agentSetup: () => ipcRenderer.invoke('agent-setup'),
   installAgent: () => ipcRenderer.invoke('agent-install'),
   removeAgent: () => ipcRenderer.invoke('agent-remove'),
+  startup: () => ipcRenderer.invoke('startup'),
+  setStartup: (on) => ipcRenderer.invoke('set-startup', on),
 };
 
 contextBridge.exposeInMainWorld('hussh', api);

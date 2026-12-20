@@ -33,7 +33,7 @@ const env = { ...process.env, USERPROFILE: home, HOME: home };
 
 let app;
 try {
-  app = await _electron.launch({ executablePath: require('electron'), args: [appDir, `--user-data-dir=${join(work, 'hussh')}`], env });
+  app = await _electron.launch({ executablePath: require('electron'), args: [appDir, `--user-data-dir=${join(work, 'hussh')}`], env, cwd: work });
   const island = await app.firstWindow();
   const problems = [];
   const watch = (page) => {

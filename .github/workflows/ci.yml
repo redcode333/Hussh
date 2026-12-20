@@ -60,5 +60,67 @@ jobs:
         run: curl --fail --silent http://127.0.0.1:8080/ | grep 'Hussh Watchtower'
       - name: Seed the demo data
         run: docker compose --env-file server/.env exec -T server node ../fixtures/seed.ts
+      - name: Rotate the master key, as docs/deploy.md says
+        run: |
+          export NEW_SERVER_MASTER_KEY=$(openssl rand -hex 32)
+          docker compose --env-file server/.env stop server
+          docker compose --env-file server/.env run --rm -e NEW_SERVER_MASTER_KEY server node scripts/rotate-key.ts
+          sed -i "s/^SERVER_MASTER_KEY=.*/SERVER_MASTER_KEY=$NEW_SERVER_MASTER_KEY/" server/.env
+          docker compose --env-file server/.env up -d --wait
+      - name: Back up, delete everything and restore, as docs/deploy.md says
+        run: |
+          docker compose --env-file server/.env exec -T postgres pg_dump -U hussh hussh > hussh.sql
+          docker compose --env-file server/.env cp server:/data/anchors.log anchors.log
+          docker compose --env-file server/.env down -v
+          docker compose --env-file server/.env up -d --wait postgres
+          docker compose --env-file server/.env exec -T postgres psql -q -v ON_ERROR_STOP=1 -U hussh hussh < hussh.sql
+          docker compose --env-file server/.env create server
+          docker compose --env-file server/.env cp anchors.log server:/data/anchors.log
+          docker compose --env-file server/.env run --rm --no-deps -u root server chown node:node /data/anchors.log
+          docker compose --env-file server/.env up -d --wait
+          docker compose --env-file server/.env exec -T server test -w /data/anchors.log
+          curl --fail --silent http://127.0.0.1:8080/healthz
       - if: failure()
         run: docker compose --env-file server/.env logs
+
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run dist -w @hussh/island
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hussh-Setup
+          path: apps/island/dist/Hussh-Setup-*.exe
+          if-no-files-found: error
+      - name: Install for this user, silently
+        shell: pwsh
+        run: |
+          $setup = Get-Item apps/island/dist/Hussh-Setup-*.exe
+          Start-Process -Wait $setup.FullName -ArgumentList '/S'
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Hussh.exe | Select-Object -First 1
+          if (-not $exe) { throw 'Hussh was not installed for the user' }
+          "HUSSH_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: The installed app cleans files and holds an agent
+        shell: pwsh
+        run: node apps/island/scripts/smoke.mjs "$env:HUSSH_EXE"
+      - name: Uninstalling takes the Agent Guard hook out
+        shell: pwsh
+        run: |
+          $claude = "$env:USERPROFILE\.claude"
+          New-Item -ItemType Directory -Force $claude | Out-Null
+          $handler = @{ type = 'command'; command = 'node'; args = @("$env:USERPROFILE\.hussh\hussh-pretooluse.mjs") }
+          @{ model = 'demo'; hooks = @{ PreToolUse = @(@{ matcher = '*'; hooks = @($handler) }) } } |
+            ConvertTo-Json -Depth 8 | Set-Content "$claude\settings.json"
+          $dir = Split-Path $env:HUSSH_EXE
+          Start-Process -Wait "$dir\Uninstall Hussh.exe" -ArgumentList '/S', "_?=$dir"
+          $left = Get-Content "$claude\settings.json" -Raw
+          if ($left -match 'hussh-pretooluse') { throw 'The hook is still in the settings' }
+          if ($left -notmatch 'demo') { throw 'The other settings are gone' }
+          if (Test-Path $env:HUSSH_EXE) { throw 'The app is still installed' }
+
