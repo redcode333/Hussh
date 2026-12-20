@@ -3,7 +3,7 @@
 ## Status
 All steps merged; version 0.1.0. Manual checks of company words and of Agent Guard in a live Claude Code session are not recorded.
 
-Pull requests, all at https://github.com/redcode333/Hussh/pull/<number>: 1 setup, 3 engine, 4 engine gaps, 5 company word speed, 6 structure names, 7 auth detection, 8 server, 9 server hardening, 10 island UI, 11 clipboard guard, 12 island polish, 13 Watchtower, 14 LLM judge, 15 judge model, 16 drop zone, 17 company words, 18 Agent Guard, 19 Agent Guard tuning, RELEASE_NUMBER release.
+Pull requests, all at https://github.com/redcode333/Hussh/pull/<number>: 1 setup, 3 engine, 4 engine gaps, 5 company word speed, 6 structure names, 7 auth detection, 8 server, 9 server hardening, 10 island UI, 11 clipboard guard, 12 island polish, 13 Watchtower, 14 LLM judge, 15 judge model, 16 drop zone, 17 company words, 18 Agent Guard, 19 Agent Guard tuning, 20 release.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -157,7 +157,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 
 ### Step 9: release — 2026-12-20
 - Branch: `chore/release`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/20
 - Built:
   - NSIS installer, per user, unsigned; owl app and tray icon; "Start Hussh when I sign in" (off); uninstall removes the Agent Guard hook
   - CI: builds the installer on Windows, installs it, runs it, uninstalls it, and uploads it; rotates the key and restores a backup in Docker
