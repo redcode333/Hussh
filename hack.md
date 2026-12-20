@@ -150,7 +150,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 
 ### Agent Guard tuning — 2026-12-20
 - Branch: `fix/agent-guard-tuning`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/19
 - Built:
   - `.env.example`, `.env.sample`, `.env.template` are allowed, and held only if a real-looking secret is in them
   - Held calls are reported at once; allowed calls as a count per tool every 5 minutes, and on quit
