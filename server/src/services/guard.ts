@@ -2,7 +2,7 @@ import { detect, type FindingType } from '@hussh/engine';
 
 // Secrets the caller must send to prove who they are. They are checked, never stored.
 const CREDENTIAL_KEYS = new Set(['password', 'enrolmentCode']);
-const HEX_KEYS = new Set(['fingerprint', 'fingerprints']);
+const HEX_KEYS = new Set(['fingerprint', 'fingerprints', 'osUserHash']);
 // An AI tool can live on an internal address, and asset patterns name hosts on purpose.
 const ADDRESS_KEYS = new Set(['domain', 'match', 'pattern']);
 

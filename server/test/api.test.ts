@@ -38,7 +38,7 @@ describe(`auth (${dialect})`, () => {
   });
 
   it('refuses a wrong enrolment code and stores tokens hashed', async () => {
-    const reply = await server.app.inject({ method: 'POST', url: '/v1/devices/register', payload: { enrolmentCode: 'wrong', deviceName: 'x' } });
+    const reply = await server.app.inject({ method: 'POST', url: '/v1/devices/register', payload: { enrolmentCode: 'wrong', deviceName: 'x', osUserHash: 'ab'.repeat(32) } });
     expect(reply.statusCode).toBe(401);
     const laptop = await server.device();
     const stored = JSON.stringify(await server.ctx.store.raw('SELECT * FROM devices'));
@@ -52,7 +52,7 @@ describe(`auth (${dialect})`, () => {
     const logins = [];
     for (let i = 0; i < 4; i++) logins.push((await hit('/v1/admin/login', { password: 'nope' })).statusCode);
     const registers = [];
-    for (let i = 0; i < 3; i++) registers.push((await hit('/v1/devices/register', { enrolmentCode: 'no', deviceName: 'x' })).statusCode);
+    for (let i = 0; i < 3; i++) registers.push((await hit('/v1/devices/register', { enrolmentCode: 'no', deviceName: 'x', osUserHash: 'ab'.repeat(32) })).statusCode);
     // start() itself used one login.
     expect(logins).toEqual([401, 401, 429, 429]);
     expect(registers).toEqual([401, 401, 429]);
@@ -91,7 +91,7 @@ describe(`policy and trust (${dialect})`, () => {
 describe(`cases and stats (${dialect})`, () => {
   it('opens a case for a held paste, audits every action and reveals identity only on investigation', async () => {
     const laptop = await server.device('DEMO-asha-laptop');
-    await laptop.send(event({ pseudonymousUser: 'u-held', action: 'held', band: 'hold', score: 95 }));
+    await laptop.send(event({ action: 'held', band: 'hold', score: 95 }));
     const [found] = (await server.admin('GET', '/v1/cases?status=open')).json().cases;
     const count = async () => (await server.ctx.store.raw("SELECT * FROM events WHERE type = 'action'")).length;
 

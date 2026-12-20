@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { asc, desc, eq } from 'drizzle-orm';
 import { canonicalJson, sha256 } from '../crypto.ts';
 import type { Store } from '../db/open.ts';
+import { readAnchors } from './anchors.ts';
 
 const GENESIS = '0'.repeat(64);
 
@@ -38,17 +39,26 @@ export async function append(store: Store, type: EventType, deviceId: string, da
   return { ...row, hash };
 }
 
-export async function verify({ db, t }: Store): Promise<{ ok: boolean; count: number; firstBrokenId: string | null }> {
+export async function verify(
+  { db, t }: Store,
+  anchorPath: string,
+): Promise<{ ok: boolean; count: number; firstBrokenId: string | null; brokenAnchor: string | null }> {
   const rows = await db.select().from(t.events).orderBy(asc(t.events.seq));
   let prevHash = GENESIS;
   for (const [index, row] of rows.entries()) {
     if (row.seq !== index + 1 || row.prevHash !== prevHash || row.hash !== rowHash(prevHash, row)) {
-      return { ok: false, count: rows.length, firstBrokenId: row.id };
+      return { ok: false, count: rows.length, firstBrokenId: row.id, brokenAnchor: null };
     }
     prevHash = row.hash;
   }
   const [stored] = await db.select().from(t.meta).where(eq(t.meta.key, 'head'));
   const head = stored ? (JSON.parse(stored.value) as { count: number; hash: string }) : { count: 0, hash: GENESIS };
   const intact = head.count === 0 || rows[head.count - 1]?.hash === head.hash;
-  return { ok: intact, count: rows.length, firstBrokenId: null };
+  // A chain rewritten from some point still has to match every earlier day's anchor.
+  for (const anchor of await readAnchors(anchorPath)) {
+    if (!anchor || rows[anchor.count - 1]?.hash !== anchor.hash) {
+      return { ok: false, count: rows.length, firstBrokenId: null, brokenAnchor: anchor?.date ?? 'unreadable' };
+    }
+  }
+  return { ok: intact, count: rows.length, firstBrokenId: null, brokenAnchor: null };
 }

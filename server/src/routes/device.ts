@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { requireAdmin, requireDevice, secretsMatch, COOKIE } from '../auth.ts';
 import type { Deps } from '../app.ts';
 import { HttpError, parse } from '../http.ts';
+import { noticesFor } from '../services/cases.ts';
 import { forbiddenFingerprints, ingest, registerDevice } from '../services/events.ts';
 import { forTeam, readPolicy } from '../services/policy.ts';
 import { eventSchema, registerSchema } from '../services/schemas.ts';
@@ -16,7 +17,7 @@ export function deviceRoutes(app: FastifyInstance, { ctx, config, sessions, limi
       throw new HttpError(401, 'unauthorized', 'Wrong enrolment code');
     }
     await refuseRawData(ctx, 'register', request.body);
-    return reply.status(201).send(await registerDevice(ctx, body.deviceName, body.team));
+    return reply.status(201).send(await registerDevice(ctx, body.deviceName, body.osUserHash, body.team));
   });
 
   // The reply says nothing about matches, so it cannot be used to test guesses.
@@ -30,6 +31,10 @@ export function deviceRoutes(app: FastifyInstance, { ctx, config, sessions, limi
     }
     return reply.status(201).send(await ctx.lock(() => ingest(ctx, device, event)));
   });
+
+  app.get('/v1/notices', async (request) => ({
+    notices: await noticesFor(ctx, (await requireDevice(ctx, request)).pseudonym),
+  }));
 
   app.get('/v1/policy', async (request, reply) => {
     const admin = sessions.get(request.cookies[COOKIE]) !== undefined;

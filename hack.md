@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server). Next: step 3, island UI.
+Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening (fix/server-hardening). Next: step 3, island UI.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -44,6 +44,7 @@ No app UI can be started yet.
 | ENROLMENT_CODE | yes | 12+ characters; laptops register with it |
 | DATABASE_URL | no | Postgres; SQLite if empty |
 | SQLITE_PATH | no | default `./hussh.db` |
+| ANCHOR_PATH | no | daily chain-head file, default `./anchors.log` |
 | HOST, PORT | no | default 127.0.0.1, 8080 |
 | COOKIE_SECURE | no | default true; false only for plain http |
 | POSTGRES_PASSWORD | compose | letters and digits |
@@ -54,12 +55,25 @@ Errors are `{error, code}`.
 | Who | Endpoint |
 |---|---|
 | anyone | `GET /healthz`, `POST /v1/devices/register`, `POST /v1/admin/login` |
-| device (bearer) | `POST /v1/events`, `GET /v1/policy` |
-| admin (cookie, `x-csrf-token` on changes) | `GET /v1/admin/session`, `POST /v1/admin/logout`, `GET /v1/policy`, `PUT /v1/policy`, `GET/PUT /v1/trust`, `GET/PUT /v1/assets`, `GET /v1/cases`, `GET /v1/cases/:id`, `POST /v1/cases/:id/actions`, `GET /v1/stats?range=week\|month`, `GET /v1/audit/verify` |
+| device (bearer) | `POST /v1/events`, `GET /v1/policy`, `GET /v1/notices` |
+| admin (cookie, `x-csrf-token` on changes) | `GET /v1/admin/session`, `POST /v1/admin/logout`, `GET /v1/policy`, `PUT /v1/policy`, `GET/PUT /v1/trust`, `GET/PUT /v1/assets`, `GET /v1/cases`, `GET /v1/cases/:id`, `POST /v1/cases/:id/actions`, `GET /v1/stats?range=week\|month`, `GET /v1/audit/verify`, `GET /v1/audit/anchors` |
 
 Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ## Done
+
+### Server hardening — 2026-12-20
+- Branch: `fix/server-hardening`
+- PR: PR_LINK
+- Built:
+  - Pseudonym assigned at registration from device id and hashed OS user name; a client-sent one is rejected
+  - One case per person, destination and kind per UTC day; a case lists its assets
+  - `GET /v1/notices`: nudges from the last 7 days. Other actions are record only
+  - Daily chain anchor in a file outside the database; verify checks it
+- Decisions:
+  - The server never receives the OS user name, so an investigation shows device name, team and date only.
+  - A Whispers case marked expected also absorbs that asset on later days.
+- Breaking: a database made before this change must be deleted (no migrations).
 
 ### Step 2: server — 2026-12-20
 - Branch: `feat/server`
@@ -156,10 +170,11 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ## Known gaps / limits (server)
 - Fingerprints can be guessed by whoever controls the running server, or has a database copy plus the master key (accepted). Every enrolled laptop knows the salt.
-- Case actions (rotate key, nudge, approve) are recorded only. Nothing is sent to the laptop.
-- The audit chain has no outside anchor: someone with full database access can rewrite all of it.
+- Only a nudge reaches the laptop. Key rotation, approve and the rest are recorded only.
+- Full external timestamping is not done. The daily anchor is a local file: whoever can rewrite both it and the database goes unnoticed, and events after the day's first write are not anchored until the next day.
+- Re-registering a laptop gives it a new pseudonym, so Whispers starts again for it.
 - One server instance only: admin sessions, rate limits and the write lock are in memory.
-- One shared enrolment code, no way to revoke a device, and a device can send any pseudonym. "Identity" on investigation is the device name it registered.
+- One shared enrolment code and no way to revoke a device. "Identity" on investigation is the device name it registered.
 - The raw-data check is only as good as the engine: what the engine misses is stored.
 - Whispers does not re-check old events when an asset is added, and shared pieces never expire. Name patterns match only the masked preview.
 - Policy bands are served but the engine's `score()` still uses fixed bands.

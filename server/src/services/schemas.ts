@@ -3,10 +3,9 @@ import { z } from 'zod';
 const short = z.string().min(1).max(100);
 export const fingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
-export const registerSchema = z.strictObject({ enrolmentCode: z.string().max(200), deviceName: short, team: short.optional() });
+export const registerSchema = z.strictObject({ enrolmentCode: z.string().max(200), deviceName: short, osUserHash: fingerprintSchema, team: short.optional() });
 
 export const eventSchema = z.strictObject({
-  pseudonymousUser: z.string().regex(/^[\w.-]{1,64}$/),
   kind: z.enum(['paste', 'file', 'agent', 'exception']),
   destination: z.strictObject({ app: short, domain: z.string().max(200), accountType: z.enum(['company', 'consumer', 'personal', 'unknown']) }),
   findings: z.array(z.strictObject({
@@ -66,6 +65,8 @@ export const actionSchema = z.strictObject({
 });
 
 export type EventInput = z.infer<typeof eventSchema>;
+/** What is stored: the server adds the pseudonym bound to the sending device. */
+export type StoredEvent = EventInput & { pseudonymousUser: string };
 export type Policy = z.infer<typeof policySchema>;
 export type TrustEntry = z.infer<typeof trustSchema>;
 export type AssetInput = z.infer<typeof assetSchema>;

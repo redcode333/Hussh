@@ -11,14 +11,14 @@ beforeAll(async () => {
 afterAll(async () => server.stop());
 
 const rows = () => server.ctx.store.raw('SELECT * FROM events ORDER BY seq');
-const verify = async () => (await server.admin('GET', '/v1/audit/verify')).json() as { ok: boolean; count: number; firstBrokenId: string | null };
+const verify = async () => (await server.admin('GET', '/v1/audit/verify')).json() as { ok: boolean; count: number; firstBrokenId: string | null; brokenAnchor: string | null };
 
 describe(`raw data is refused (${dialect})`, () => {
   const fakeKey = ['AK', 'IA', 'FAKEFAKEFAKEFAKE'].join('');
 
   it.each([
     ['a key in the preview', { maskedPreview: `use ${fakeKey}` }],
-    ['an email as the user', { pseudonymousUser: 'demo.user@example.test' }],
+    ['an email as the app name', { destination: { app: 'demo.user@example.test', domain: 'x.test', accountType: 'unknown' } }],
     ['a phone in the reason', { reason: 'call 9876500000' }],
     ['a key in an unknown field name', { [fakeKey]: 1 }],
     ['a key where a fingerprint belongs', { findings: [{ type: 'jwt', severity: 'high', fingerprint: fakeKey }] }],
@@ -67,7 +67,7 @@ describe(`fingerprints at rest (${dialect})`, () => {
     expect((await laptop.send(event({ findings: [{ type: 'internal-host', severity: 'medium', fingerprint: sent }] }))).statusCode).toBe(201);
     await server.admin('PUT', '/v1/assets', { name: 'dump-test', criticality: 1, pieces: [{ name: 'db', kind: 'host', fingerprints: [sent] }] });
 
-    const tables = ['meta', 'devices', 'events', 'identities', 'assets', 'shares', 'cases', 'case_events', 'trust'];
+    const tables = ['meta', 'devices', 'events', 'notices', 'assets', 'shares', 'cases', 'case_events', 'trust'];
     const dump = JSON.stringify(await Promise.all(tables.map((t) => server.ctx.store.raw(`SELECT * FROM ${t}`))));
     // What someone with the dump can compute: the salt is there, the HMAC key is not.
     expect(dump).toContain(server.ctx.salt);
@@ -75,7 +75,7 @@ describe(`fingerprints at rest (${dialect})`, () => {
     expect(dump).not.toContain(host);
     expect(dump).not.toContain(server.ctx.orgKey.toString('hex'));
     expect(dump).not.toContain(server.ctx.orgKey.toString('base64url'));
-    await expect(createContext(server.ctx.store, 'x9-another-master-key-entirely-7Qp2')).rejects.toThrow(/does not match/);
+    await expect(createContext(server.ctx.store, 'x9-another-master-key-entirely-7Qp2', server.ctx.anchorPath)).rejects.toThrow(/does not match/);
   });
 
   it('seals with AES-GCM and rejects tampering', () => {
@@ -150,6 +150,6 @@ describe(`audit chain (${dialect})`, () => {
   it('notices that the newest rows were removed', async () => {
     const { count } = await verify();
     await bypass(`DELETE FROM events WHERE seq = ${count}`);
-    expect(await verify()).toEqual({ ok: false, count: count - 1, firstBrokenId: null });
+    expect(await verify()).toMatchObject({ ok: false, count: count - 1, firstBrokenId: null });
   });
 });

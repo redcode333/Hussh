@@ -8,6 +8,7 @@ const schema = z.object({
   ENROLMENT_CODE: z.string().min(12),
   DATABASE_URL: z.string().optional(),
   SQLITE_PATH: z.string().default('./hussh.db'),
+  ANCHOR_PATH: z.string().default('./anchors.log'),
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().default(8080),
   COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
