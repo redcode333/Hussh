@@ -27,7 +27,7 @@ No app can be started yet.
 
 ### Step 1: engine — 2026-12-20
 - Branch: `feat/engine`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/3
 - Built:
   - `detect`: keys and tokens, private keys, connection strings, password assignments, random tokens, email, phone, card, PAN, Aadhaar, IFSC, IP, internal host, hashed company terms, code and `.env` blocks
   - `normalize`, `mask`/`rehydrate`, `score`, `fingerprint`, `hashTerm`; API in `packages/engine/README.md`
