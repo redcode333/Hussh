@@ -66,3 +66,10 @@ describe('the exposure change', () => {
       .toBe('Paste sent, looks like an acquisition');
   });
 });
+
+describe('a file cleaned on a laptop', () => {
+  it('says what kind it was and what was in it', () => {
+    const data = { kind: 'file', action: 'cleaned', findings: ['email'], file: { type: 'csv', size: '1-10MB', before: 100, counts: { email: 8 } } };
+    expect(describeItem({ type: 'event', data }).text).toBe('File cleaned on the laptop (csv, 1-10MB), email address');
+  });
+});

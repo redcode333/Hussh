@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dims, initialState, moodFor, reduce, type Action, type State } from '../src/renderer/state.ts';
 import type { Status } from '../src/shared/types.ts';
-import { clip, status } from './view.ts';
+import { clip, status, doneFile } from './view.ts';
 
 const run = (...actions: Action[]): State => actions.reduce(reduce, initialState);
 const push = (over: Partial<Status>): Action => ({ type: 'status', status: status(over) });
@@ -60,5 +60,23 @@ describe('the clipboard tab’s owl', () => {
   it.each([['hold', 'worried'], ['clean', 'alert'], ['warn', 'shush'], ['allow', 'happy']] as const)('band %s: %s', (band, mood) => {
     const state = run(push({ clip: clip({ band }) }), { type: 'expand' }, { type: 'tab', tab: 'clip' });
     expect(moodFor(state)).toBe(mood);
+  });
+});
+
+describe('drop zone', () => {
+  const on = (drop: Status['drop']) => reduce(reduce(initialState, { type: 'dragin' }), { type: 'status', status: status({ drop }) });
+  const done = (after: number) => on({ phase: 'done', file: doneFile({ after }), recent: [] });
+
+  it('gives the owl a mood for each state', () => {
+    expect(moodFor(on({ phase: 'empty', recent: [] }))).toBe('calm');
+    expect(moodFor(on({ phase: 'scanning', name: 'a.txt', progress: 0, waiting: 0, recent: [] }))).toBe('alert');
+    expect(moodFor(done(20))).toBe('happy');
+    expect(moodFor(done(51))).toBe('worried');
+  });
+
+  it('takes the sizes of the design', () => {
+    expect(dims(on({ phase: 'empty', recent: [] }))).toMatchObject({ width: 780, height: 206 });
+    expect(dims(on({ phase: 'scanning', name: 'a.txt', progress: 0, waiting: 0, recent: [] })).height).toBe(176);
+    expect(dims(done(0)).height).toBeGreaterThanOrEqual(252);
   });
 });

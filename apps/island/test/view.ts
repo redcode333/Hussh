@@ -1,3 +1,4 @@
+import { EMPTY_DROP, type DoneFile } from '../src/shared/drop.ts';
 import type { ClipView, Status, Summary } from '../src/shared/types.ts';
 
 export const clip = (over: Partial<ClipView> = {}): ClipView => ({
@@ -12,7 +13,13 @@ export const clip = (over: Partial<ClipView> = {}): ClipView => ({
 });
 
 export const status = (over: Partial<Status> = {}): Status => ({
-  pausedUntil: null, clip: null, held: false, companyTool: null, judged: null, flash: null, surface: null, notice: null, ...over,
+  pausedUntil: null, clip: null, held: false, companyTool: null, judged: null, flash: null, surface: null, notice: null, drop: EMPTY_DROP, ...over,
+});
+
+export const doneFile = (over: Partial<DoneFile> = {}): DoneFile => ({
+  id: 'f1', name: 'customers.csv', outName: 'customers.hussh.csv', before: 100, after: 0,
+  counts: [{ type: 'email', count: 8 }, { type: 'phone', count: 8 }],
+  kept: 'Same columns and rows. Only cells with findings changed.', ...over,
 });
 
 export const summary = (over: Partial<Summary> = {}): Summary => ({

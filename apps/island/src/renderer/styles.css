@@ -93,7 +93,29 @@ code { color: #5E636B; white-space: nowrap; overflow: hidden; text-overflow: ell
 .reason { flex: 1; min-width: 0; font-size: 13px; border-radius: 999px; padding: 10px 16px; color: #121417; user-select: text; }
 .primary:disabled { opacity: .4; cursor: default; }
 
-.dropzone { border: 1.5px dashed rgba(18, 20, 23, 0.22); background: rgba(255, 255, 255, 0.35); border-radius: 22px; padding: 34px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 16px; }
+/* ---- drop zone ---- */
+.drop { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.dropzone {
+  border: 1.5px dashed rgba(18, 20, 23, 0.22); background: rgba(255, 255, 255, 0.35); border-radius: 22px;
+  padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+}
+.problem { color: #C2412D; font-size: 13px; font-weight: 500; }
+.scanning { display: flex; flex-direction: column; gap: 14px; padding: 18px 22px; border-radius: 22px; }
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.half { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 20px; min-width: 0; }
+.half.safe { background: rgba(214, 240, 231, 0.7); }
+.mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.mid { font-size: 26px; line-height: 1; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+.mid small { font-size: 12px; font-weight: 500; color: rgba(18, 20, 23, 0.6); }
+.counts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+.counts li { background: rgba(18, 20, 23, 0.07); border-radius: 999px; padding: 2px 8px; }
+.note { font-weight: 500; }
+.actions { display: flex; gap: 8px; }
+.grab { cursor: grab; }
+.recent { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow: hidden; font-size: 12px; }
+.recent li { display: flex; gap: 4px; align-items: center; background: rgba(18, 20, 23, 0.05); border-radius: 999px; padding: 4px 10px; min-width: 0; flex: 0 1 auto; }
+.recent .mono { max-width: 90px; }
 .panel { border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 
 body.settings-page { background: #F5F5F6; }

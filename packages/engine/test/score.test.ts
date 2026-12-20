@@ -77,3 +77,10 @@ describe('fingerprint', () => {
     },
   );
 });
+
+describe('a very large file', () => {
+  it('can be scored with hundreds of thousands of findings', () => {
+    const many = Array.from({ length: 500_000 }, () => item('medium'));
+    expect(score(many).score).toBe(50);
+  });
+});

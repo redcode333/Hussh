@@ -1,9 +1,12 @@
 /**
- * Paste keys on Windows. Only the state of Ctrl, V, Shift and Insert is asked
- * for, and only while a sensitive copy is being held. Nothing is hooked or logged.
+ * Keys and buttons on Windows. Only the state of Ctrl, V, Shift and Insert is
+ * asked for while a sensitive copy is held, and of the mouse buttons to notice a
+ * drag over the island. Nothing is hooked or logged.
  */
 import { createRequire } from 'node:module';
 
+const LEFT = 0x01;
+const RIGHT = 0x02;
 const SHIFT = 0x10;
 const CONTROL = 0x11;
 const INSERT = 0x2d;
@@ -13,6 +16,8 @@ const KEY_UP = 2;
 export interface Keys {
   modifierDown(): boolean;
   pasteDown(): boolean;
+  /** A mouse button is held, as it is while something is being dragged. */
+  mouseDown(): boolean;
   /** Bring a window to the front; true when it is there. */
   activate(window: number): Promise<boolean>;
   sendPaste(): void;
@@ -35,6 +40,8 @@ export function loadKeys(): Keys | null {
     return {
       modifierDown: () => down(CONTROL) || down(SHIFT),
       pasteDown: () => (down(CONTROL) && down(V)) || (down(SHIFT) && down(INSERT)),
+      // Either button, for those who have swapped them.
+      mouseDown: () => down(LEFT) || down(RIGHT),
       async activate(window) {
         setFront(window);
         await new Promise((done) => setTimeout(done, 80));

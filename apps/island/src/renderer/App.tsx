@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState, type DragEvent } from 'react';
 import type { HusshApi, Status, Summary } from '../shared/types.ts';
 import { Clipboard } from './components/Clipboard.tsx';
+import { Drop } from './components/Drop.tsx';
 import { Home } from './components/Home.tsx';
 import { nameOf, worst } from './labels.ts';
 import { Owl } from './owl.tsx';
@@ -12,8 +13,11 @@ const DONE_MS = 4000;
 
 const values = (n: number): string => `${n} ${n === 1 ? 'value' : 'values'}`;
 
+const hasFiles = (e: DragEvent | globalThis.DragEvent): boolean => e.dataTransfer?.types.includes('Files') ?? false;
+
 /** The two halves of the pill. */
-function pillText({ guard, done }: State, summary: Summary): { title: string; side: string; good?: boolean } {
+function pillText({ guard, done, drop }: State, summary: Summary): { title: string; side: string; good?: boolean } {
+  if (drop.phase === 'scanning') return { title: 'Reading a file', side: `${Math.round(drop.progress * 100)}%` };
   if (done?.kind === 'pasted') {
     return done.score <= 25
       ? { title: 'Pasted safely', side: `${done.count} hidden`, good: true }
@@ -75,6 +79,37 @@ export function App({ api }: { api: HusshApi }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // A file that misses the island must not open in its window.
+  useEffect(() => {
+    const swallow = (e: globalThis.DragEvent) => {
+      if (hasFiles(e)) e.preventDefault();
+    };
+    window.addEventListener('dragover', swallow);
+    window.addEventListener('drop', swallow);
+    return () => {
+      window.removeEventListener('dragover', swallow);
+      window.removeEventListener('drop', swallow);
+    };
+  }, []);
+
+  const onDragEnter = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    api.setInteractive(true);
+    dispatch({ type: 'dragin' });
+  };
+  const onDragOver = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+  const onDrop = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dispatch({ type: 'dragin' });
+    void api.dropFiles([...e.dataTransfer.files]);
+  };
+
   const dismiss = () => {
     if (state.notice) void api.dismissNotice(state.notice.id);
   };
@@ -92,7 +127,8 @@ export function App({ api }: { api: HusshApi }) {
 
   return (
     <div
-      className="glass island" style={{ width: size.width, height: size.height, borderRadius: size.radius }}
+      className="glass island" data-testid="island" style={{ width: size.width, height: size.height, borderRadius: size.radius }}
+      onDragEnter={onDragEnter} onDragOver={onDragOver} onDrop={onDrop}
       onMouseEnter={() => api.setInteractive(true)} onMouseLeave={() => api.setInteractive(false)}
     >
       {state.stage === 'pill' && state.notice && (
@@ -164,12 +200,7 @@ export function App({ api }: { api: HusshApi }) {
 
           {state.tab === 'home' && <Home summary={summary} />}
           {state.tab === 'clip' && <Clipboard key={guard.clip?.id} guard={guard} api={api} />}
-          {state.tab === 'drop' && (
-            <div className="enter dropzone">
-              <strong>Drop a file before you upload it to AI</strong>
-              <span className="small">Cleaning files is not built yet.</span>
-            </div>
-          )}
+          {state.tab === 'drop' && <Drop drop={state.drop} api={api} />}
           {state.tab === 'agents' && (
             <div className="enter tile panel">
               <strong>No agents connected</strong>

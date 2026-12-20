@@ -1,4 +1,5 @@
 import type { Band } from '@hussh/engine';
+import { EMPTY_DROP, type DropView } from '../shared/drop.ts';
 import type { Notice, Status } from '../shared/types.ts';
 
 export type Tab = 'home' | 'clip' | 'drop' | 'agents';
@@ -9,7 +10,8 @@ export interface State {
   stage: 'pill' | 'caught' | 'open';
   tab: Tab;
   /** What the guard holds, as the main process last described it. */
-  guard: Omit<Status, 'notice' | 'flash' | 'surface'>;
+  guard: Omit<Status, 'notice' | 'flash' | 'surface' | 'drop'>;
+  drop: DropView;
   notice: Notice | null;
   /** What just happened, while the pill says so. */
   done: Flash | null;
@@ -20,15 +22,16 @@ export interface State {
 
 export type Action =
   | { type: 'expand' } | { type: 'collapse' } | { type: 'tab'; tab: Tab } | { type: 'review' }
-  | { type: 'status'; status: Status } | { type: 'revert' };
+  | { type: 'status'; status: Status } | { type: 'revert' } | { type: 'dragin' };
 
 export const initialState: State = {
   stage: 'pill', tab: 'home', notice: null, done: null, auto: false, seen: { flash: 0, surface: 0 },
   guard: { pausedUntil: null, clip: null, held: false, companyTool: null, judged: null },
+  drop: EMPTY_DROP,
 };
 
-function received(state: State, { notice, flash, surface, ...guard }: Status): State {
-  let next: State = { ...state, guard, notice };
+function received(state: State, { notice, flash, surface, drop, ...guard }: Status): State {
+  let next: State = { ...state, guard, notice, drop };
   if (surface && surface.seq !== state.seen.surface) {
     next.seen = { ...next.seen, surface: surface.seq };
     if (surface.kind === 'caught' && next.stage === 'pill') next = { ...next, stage: 'caught', done: null };
@@ -53,6 +56,8 @@ export function reduce(state: State, action: Action): State {
     case 'review': return { ...state, stage: 'open', tab: 'clip', auto: true };
     case 'status': return received(state, action.status);
     case 'revert': return { ...state, done: null };
+    // A file over the island: show where it goes.
+    case 'dragin': return { ...state, stage: 'open', tab: 'drop', done: null, auto: false };
   }
 }
 
@@ -67,6 +72,12 @@ export function moodFor(state: State, whispers = false): Mood {
   if (showsNotice(state)) return 'alert';
   if (state.stage === 'caught') return guard.held ? 'shush' : 'alert';
   if (state.stage === 'open') {
+    if (state.tab === 'drop') {
+      const { drop } = state;
+      if (drop.phase === 'scanning') return 'alert';
+      if (drop.phase === 'done') return drop.file.after >= 51 ? 'worried' : 'happy';
+      return 'calm';
+    }
     if (state.tab === 'agents') return 'shush';
     if (state.tab === 'clip' && guard.clip) return guard.held ? 'shush' : BAND_MOOD[guard.clip.band];
   }
@@ -78,10 +89,20 @@ export function moodFor(state: State, whispers = false): Mood {
   return whispers && guard.pausedUntil === null ? 'worried' : 'calm';
 }
 
-const HEIGHTS: Record<Tab, number> = { home: 214, clip: 360, drop: 206, agents: 274 };
+const HEIGHTS: Record<Exclude<Tab, 'drop'>, number> = { home: 214, clip: 360, agents: 274 };
+
+/** The three sizes of the design, with room for recent files and a long list of findings. */
+function dropHeight(drop: DropView): number {
+  if (drop.phase === 'scanning') return 176;
+  if (drop.phase !== 'done') return (drop.phase === 'error' ? 232 : 206) + (drop.recent.length > 0 ? 34 : 0);
+  const rows = Math.ceil(drop.file.counts.length / 2);
+  return 252 + Math.max(0, rows - 1) * 22 + (drop.file.note ? 20 : 0) + (drop.recent.length > 1 ? 34 : 0);
+}
 
 export function dims(state: State): { width: number; height: number; radius: number } {
-  if (state.stage === 'open') return { width: 780, height: HEIGHTS[state.tab], radius: 34 };
+  if (state.stage === 'open') {
+    return { width: 780, height: state.tab === 'drop' ? dropHeight(state.drop) : HEIGHTS[state.tab], radius: 34 };
+  }
   if (state.stage === 'caught' || showsNotice(state)) return { width: 470, height: 62, radius: 31 };
   return { width: state.done === null ? 280 : 300, height: 48, radius: 24 };
 }

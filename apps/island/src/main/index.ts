@@ -1,11 +1,14 @@
 import { join } from 'node:path';
 import { hostname, release, userInfo } from 'node:os';
 import { warmUp } from '@hussh/engine';
+import workerPath from './logic/files/worker.ts?modulePath';
 import {
-  app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, safeStorage, screen, session, shell, Tray,
+  app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, safeStorage, screen, session, shell, Tray,
   type IpcMainEvent, type IpcMainInvokeEvent,
 } from 'electron';
 import type { Notice, Status } from '../shared/types.ts';
+import { createDropZone } from './logic/files/drop.ts';
+import { createScanner } from './logic/files/scanner.ts';
 import { createGuard } from './logic/guard/controller.ts';
 import { createClipVault, type Sealer } from './logic/guard/vault.ts';
 import { glassFor, type Glass } from './logic/glass.ts';
@@ -15,7 +18,7 @@ import { pauseFrom } from './logic/pause.ts';
 import { createSession } from './logic/session.ts';
 import { openStore } from './logic/store.ts';
 import { createSync } from './logic/sync.ts';
-import { MARGIN, planResize, topCentre, windowSize, type Size } from './logic/window.ts';
+import { MARGIN, overIsland, planResize, topCentre, windowSize, type Size } from './logic/window.ts';
 import { createClipboard } from './native/clipboard.ts';
 import { createForeground } from './native/foreground.ts';
 import { loadKeys } from './native/keys.ts';
@@ -26,6 +29,9 @@ const RULES_MS = 5 * 60_000;
 const FLUSH_MS = 5000;
 const KEYS_MS = 25;
 const MORPH_MS = 700;
+const DRAG_MS = 50;
+/** For the file dialog. "All files" is there because .env has no extension to filter by. */
+const FILE_TYPES = 'txt md log env json yaml yml csv tsv js ts jsx tsx py java go rb php cs sql sh ps1 pdf docx xlsx zip'.split(' ');
 const isDev = !app.isPackaged;
 
 let island: BrowserWindow | null = null;
@@ -33,6 +39,9 @@ let settingsWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let notice: Notice | null = null;
 let size: Size = windowSize({ width: 280, height: 48 });
+let islandSize: Size = { width: 280, height: 48 };
+/** Whether the window takes the mouse; otherwise clicks pass through it. */
+let interactive = false;
 // Decided once the app is ready.
 let glass: Glass = 'none';
 let shrink: NodeJS.Timeout | undefined;
@@ -136,7 +145,7 @@ function start(): void {
   const foreground = createForeground(process.pid);
   const keys = loadKeys();
 
-  const status = (): Status => ({ ...guard.view(), notice });
+  const status = (): Status => ({ ...guard.view(), notice, drop: drop.view() });
   const pushStatus = (): void => island?.webContents.send('status', status());
 
   // Without a server nothing is queued: there is nowhere for it to go.
@@ -146,19 +155,31 @@ function start(): void {
     await sync.refreshSummary();
     pushStatus();
   };
+  // Without a server nothing is queued.
+  const report = (event: unknown): void => {
+    if (!core.connection()) return;
+    outbox.add(event);
+    void flush();
+  };
   const guard = createGuard({
     clipboard: createClipboard(),
     foreground: () => foreground.read(),
     store,
     vault: createClipVault(store, sealer),
     rules: () => ({ ...sync.policy(), trust: sync.trust() }),
-    report: (event) => {
-      if (!core.connection()) return;
-      outbox.add(event);
-      void flush();
-    },
+    report,
     judge: (text) => sync.judge(text),
     detectsPaste: keys !== null,
+    now: Date.now,
+    changed: pushStatus,
+  });
+
+  const drop = createDropZone({
+    scan: createScanner(workerPath),
+    placeholders: guard.placeholders,
+    reserve: guard.reserve,
+    rules: () => sync.policy(),
+    report,
     now: Date.now,
     changed: pushStatus,
   });
@@ -242,12 +263,57 @@ function start(): void {
     return result;
   });
 
-  ipcMain.on('interactive', (event, interactive: boolean) => {
-    if (ours(event)) island?.setIgnoreMouseEvents(!interactive, { forward: true });
+  handle('drop-files', (paths: unknown) => {
+    if (Array.isArray(paths)) void drop.add(paths.filter((p): p is string => typeof p === 'string'));
+  });
+  handle('choose-files', async () => {
+    if (!island) return;
+    const chosen = await dialog.showOpenDialog(island, {
+      title: 'Choose a file to clean',
+      properties: ['openFile', 'multiSelections', 'showHiddenFiles'],
+      filters: [{ name: 'Files Hussh can clean', extensions: FILE_TYPES }, { name: 'All files', extensions: ['*'] }],
+    });
+    if (!chosen.canceled) void drop.add(chosen.filePaths);
+  });
+  handle('cancel-drop', () => drop.cancel());
+  handle('reset-drop', () => drop.reset());
+  handle('show-file', (id: unknown) => {
+    const path = drop.output(String(id));
+    if (path) shell.showItemInFolder(path);
+  });
+  // The page names a cleaned copy by its id, never by a path.
+  ipcMain.on('drag-out', (event, id: unknown) => {
+    const path = drop.output(String(id));
+    if (!ours(event) || !path) return;
+    event.sender.startDrag({ file: path, icon: nativeImage.createFromBitmap(trayBitmap(32), { width: 32, height: 32, scaleFactor: 2 }) });
+  });
+
+  const takeMouse = (on: boolean): void => {
+    interactive = on;
+    island?.setIgnoreMouseEvents(!on, { forward: true });
+  };
+  // A window that lets clicks through is not told of a drag, so look for one.
+  let dragged = false;
+  const watchDrag = (): void => {
+    if (!keys || !island) return;
+    const over = keys.mouseDown() && overIsland(screen.getCursorScreenPoint(), island.getBounds(), islandSize, glass);
+    if (over && !interactive) {
+      dragged = true;
+      takeMouse(true);
+    } else if (dragged && !over && !keys.mouseDown()) {
+      dragged = false;
+      // Left alone after the drag; the page takes the mouse again if the pointer is on it.
+      if (!overIsland(screen.getCursorScreenPoint(), island.getBounds(), islandSize, glass)) takeMouse(false);
+    }
+  };
+
+  ipcMain.on('interactive', (event, on: boolean) => {
+    if (ours(event)) takeMouse(Boolean(on));
   });
   ipcMain.on('resize', (event, width: number, height: number) => {
     if (!ours(event) || !Number.isFinite(width) || !Number.isFinite(height)) return;
-    const target = windowSize({ width: Math.min(width, 1200), height: Math.min(height, 800) }, glass);
+    islandSize = { width: Math.min(width, 1200), height: Math.min(height, 800) };
+    const target = windowSize(islandSize, glass);
     // A blurred window shows its whole area, so it cannot be larger than the island for a moment.
     const plan = glass === 'none' ? planResize(size, target) : { now: target, later: null };
     clearTimeout(shrink);
@@ -279,6 +345,7 @@ function start(): void {
     const next = (): void => void look().finally(() => setTimeout(next, pollMs(guard.watchingPaste())));
     next();
     setInterval(watchKeys, KEYS_MS);
+    setInterval(watchDrag, DRAG_MS);
   });
   rules();
   void poll();
@@ -291,6 +358,7 @@ function start(): void {
   app.on('before-quit', (event) => {
     if (restored) return;
     event.preventDefault();
+    drop.cancel();
     void guard.stop().finally(() => {
       restored = true;
       app.quit();

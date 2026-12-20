@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish, step 6 Watchtower (feat/watchtower), LLM judge (feat/judge). Next: drop zone, then Agent Guard, then release.
+Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish, step 6 Watchtower (feat/watchtower), LLM judge (feat/judge), drop zone (feat/drop-zone). Next: company words (feat/company-words), then Agent Guard, then release.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -38,6 +38,8 @@ npm run dev -w @hussh/island          # starts the app; the pill appears at the 
 npm run build -w @hussh/island
 npm start -w @hussh/island            # runs the built app
 npm run demo -w @hussh/island    # Windows, after a build: drives the app for a minute, checks 14 steps, records docs/screens/
+npm run demo:drop -w @hussh/island    # Windows, after a build: drags a fake file in and the clean copy out, saves docs/screens/drop-zone.png
+node fixtures/make-files.ts           # fake files of every supported type, into fixtures/demo-files (not committed)
 ```
 - The clipboard is watched from start-up. The designed pill is the default; `HUSSH_BLUR=1` turns on system blur (square window, no morph).
 - To connect a server: tray icon, Settings, server address (`http://127.0.0.1:8080` locally) and the `ENROLMENT_CODE`. http is accepted only for this computer.
@@ -71,6 +73,18 @@ Uses the fake key and the local page in `fixtures/`. Nothing leaves the computer
 8. Copy the key again, go to the page, "Paste original with a reason", type a reason, "Allow original once". Ctrl+V gives the key; the next Ctrl+V gives `[KEY_1]`.
 9. Tray icon, "Pause for 15 min": the pill counts down and nothing is swapped.
 10. Real site (needs an account, sends only `[KEY_1]`): in Chrome or Edge open an existing conversation on chatgpt.com whose tab is named after the chat. Copy the key in Notepad, click into the message box: the island says "ChatGPT is in front", Ctrl+V shows `[KEY_1]`. Delete it without sending.
+
+## Manual check: drop zone (Windows)
+1. `npm install`, `npm run build`, `npm start -w @hussh/island`.
+2. Open `fixtures/ai-page.html` in Edge or Chrome, and `fixtures/` in Explorer.
+3. Drag `customers-demo.csv` onto the pill, then drop it on the open Drop zone. It shows risk 100 → 0.
+4. `customers-demo.hussh.csv` appears next to the original, which is unchanged.
+5. Drag "Drag cleaned file into AI" into the page: the page shows the file name and `[EMAIL_1]`, `[PHONE_1]`, `[SECRET_1]`.
+6. Delete the `.hussh.` file afterwards.
+
+Other types: `node fixtures/make-files.ts`, then drop the files in `fixtures/demo-files` (`bomb.zip` is refused).
+
+The same drags run by themselves in `npm run demo:drop`, with a test window in place of Explorer.
 
 ## Manual check: LLM judge with a real key
 Done by hand on 2026-12-20, Windows laptop, Gemini: "Test connection" passed; the island cleaned a fake API key in the local AI page; Gemini labelled an invented acquisition text "Looks like an acquisition"; the pastes appeared in Watchtower. Automated tests use a local fake provider.
@@ -117,6 +131,24 @@ Errors are `{error, code}`.
 Limits per minute per address: 300 overall, login 5, register 10, events 120. The judge asks the provider at most 60 times a minute for the whole organisation; cached answers do not count.
 
 ## Done
+
+### Drop zone — 2026-12-20
+- Branch: `feat/drop-zone`
+- PR: https://github.com/redcode333/Hussh/pull/16
+- Built:
+  - Drop on the pill or island, or "Choose file". Text, code, `.env`, JSON, YAML, CSV/TSV, XLSX, DOCX, PDF and zip; 50 MB a file; zips up to 200 files, 100 MB unpacked, two deep, bombs refused
+  - Parsed and cleaned in a worker thread with progress and Cancel; `name.hussh.ext` written beside the original, never over a file; DOCX and PDF become `.md`
+  - Before and after risk, counts by type, what was kept, last 5 files; drag the clean copy out or "Show in folder"
+  - Placeholders share the clipboard's numbering and are kept 30 minutes, so an AI reply is filled back
+  - Server: `kind=file` events carry file type, size bucket, counts and scores, no name; kept out of pastes, exposure and Whispers
+- Decisions:
+  - A table cell is also checked with its column name (`password=`), since a cell alone has no context.
+  - A new XLSX is written from the values only: comments, styling, properties and cached formula results are dropped.
+  - SheetJS comes from its own CDN (0.20.3); the npm `xlsx` package is outdated.
+  - At most 20,000 placeholders per file are kept for fill-back.
+  - `@napi-rs/canvas` (used by `pdf-parse`) is loaded in the main process first: unloading it with a finished worker crashed the app (`apps/island/test/crash.test.ts`).
+  - Fixed in the engine: `score` overflowed above about 120,000 findings.
+- Measured on a Windows laptop: a 49 MB CSV takes about 57 s in the built app.
 
 ### LLM judge — 2026-12-20
 - Branch: `feat/judge`
@@ -313,10 +345,24 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Events are only sent from a registered laptop; nothing is queued before that.
 - "Open in company AI" appears only when an admin has set `companyTool` in the policy; the seed does not.
 - No company word list is loaded, so codenames are not detected in the app.
-- No file cleaning or Agent Guard. The Drop zone and Agents tabs say so.
+- No Agent Guard. The Agents tab says so.
 - No packaging. `get-windows` and `koffi` are native modules, which packaging will have to unpack.
 - `npm audit` reports `tar` (high), used by `get-windows` to unpack its prebuilt binary at install time.
 - Not checked by hand: the tray menu, pause from the tray, display changes, the reduced-motion setting.
+
+## Known gaps / limits (drop zone)
+- Names of people and postal addresses are not detected, so they stay in the cleaned file. No company word list is loaded.
+- No OCR: scanned PDFs are refused, and text in pictures is not read.
+- DOCX and PDF keep body text only. DOCX headers, footers and comments are left out.
+- The cleaned copy keeps the original file name, even if the name itself holds something sensitive.
+- Masking can break code or unusual YAML (flow lists, block text). CSV quoting may be rewritten.
+- XML tags such as `<password>` are not detected. `.xls`, `.doc`, `.pptx` and password-protected files are not read.
+- Files a zip holds that cannot be read are left out of the cleaned zip.
+- Large files are slow and heavy: the 49 MB CSV peaks at about 1.3 GB of memory in plain Node.
+- "Show in folder" and the last 5 files last only while the app runs.
+- Files are not sent to the LLM judge.
+- Dragging onto the closed pill is noticed on Windows only (mouse button state); untested on macOS and Linux.
+- The Windows file dialog and "Show in folder" are not checked by hand; Explorer was stood in for by a test window.
 
 ## Known gaps / limits (server)
 - Fingerprints can be guessed by whoever controls the running server, or has a database copy plus the master key (accepted). Every enrolled laptop knows the salt.
@@ -362,6 +408,6 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
 
 ## Next
-1. Drop zone: accept PDF, DOCX, XLSX, CSV and code, parse locally, write a `.hussh.` cleaned copy (`CLAUDE.md`, Island app).
+1. `feat/company-words`: an admin enters company terms in Watchtower; the server stores them encrypted, builds the list with `buildCompanyList`, and laptops pull it with the policy.
 2. Agent Guard: the Claude Code hook and the bridge on `127.0.0.1:47821`.
 3. Release: packaging with electron-builder for Windows and macOS.

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 import type { HusshApi, Status } from '../shared/types.ts';
 
 function listen<T>(channel: string, listener: (value: T) => void): () => void {
@@ -24,6 +24,13 @@ const api: HusshApi = {
   setInteractive: (interactive) => ipcRenderer.send('interactive', interactive),
   settings: () => ipcRenderer.invoke('settings'),
   register: (serverUrl, code) => ipcRenderer.invoke('register', serverUrl, code),
+  // Only a file the person really dropped has a path: a made-up File has none.
+  dropFiles: (files) => ipcRenderer.invoke('drop-files', files.map((f) => webUtils.getPathForFile(f)).filter(Boolean)),
+  chooseFiles: () => ipcRenderer.invoke('choose-files'),
+  cancelDrop: () => ipcRenderer.invoke('cancel-drop'),
+  resetDrop: () => ipcRenderer.invoke('reset-drop'),
+  showInFolder: (id) => ipcRenderer.invoke('show-file', id),
+  dragOut: (id) => ipcRenderer.send('drag-out', id),
 };
 
 contextBridge.exposeInMainWorld('hussh', api);
