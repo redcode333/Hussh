@@ -5,4 +5,9 @@ export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/dist/**', '**/out/**', 'design/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  // Scripts run by Node that also hand small functions to a browser page.
+  {
+    files: ['**/scripts/**/*.mjs'],
+    languageOptions: { globals: { console: 'readonly', process: 'readonly', window: 'readonly', document: 'readonly', location: 'readonly' } },
+  },
 );

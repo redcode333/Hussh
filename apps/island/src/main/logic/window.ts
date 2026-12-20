@@ -1,0 +1,26 @@
+export interface Size { width: number; height: number }
+export interface Rect extends Size { x: number; y: number }
+
+/** Room around the island for its shadow. */
+export const MARGIN = { x: 48, top: 22, bottom: 72 };
+
+export const windowSize = (island: Size): Size => ({
+  width: Math.ceil(island.width) + MARGIN.x * 2,
+  height: Math.ceil(island.height) + MARGIN.top + MARGIN.bottom,
+});
+
+/** Top centre of a display's work area. */
+export const topCentre = (workArea: Rect, size: Size): Rect => ({
+  x: workArea.x + Math.round((workArea.width - size.width) / 2),
+  y: workArea.y,
+  ...size,
+});
+
+/**
+ * While the island morphs, the window has to hold both the old and the new size.
+ * `now` is applied at once, `later` after the animation.
+ */
+export function planResize(from: Size, to: Size): { now: Size; later: Size | null } {
+  const now = { width: Math.max(from.width, to.width), height: Math.max(from.height, to.height) };
+  return { now, later: now.width === to.width && now.height === to.height ? null : to };
+}
