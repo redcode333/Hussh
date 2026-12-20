@@ -1,7 +1,7 @@
 import type { Hit } from './hit.ts';
 
 const ENV_LINE = /^(?:export )?[A-Z][A-Z0-9_]{1,63}=/;
-const CODE_LINE = /(?:[;{}]|\)\s{0,4}=>|\):)\s{0,4}$|^\s{0,40}(?:import\s|from\s+\S+\s+import|export\s|const\s|let\s|var\s|function\s|def\s|class\s|public\s|private\s|return\b|if\s*\(|for\s*\(|#include|SELECT\s|INSERT\s|UPDATE\s|<\/?[a-z]+[\s>])/;
+export const CODE_LINE = /(?:[;{}]|\)\s{0,4}=>|\):)\s{0,4}$|^\s{0,40}(?:import\s|from\s+\S+\s+import|export\s|const\s|let\s|var\s|function\s|def\s|class\s|public\s|private\s|return\b|if\s*\(|for\s*\(|#include|SELECT\s|INSERT\s|UPDATE\s|<\/?[a-z]+[\s>])/;
 
 /** Consecutive matching lines, at least `min` of them. */
 function runs(text: string, type: 'env-block' | 'code-block', pattern: RegExp, min: number): Hit[] {

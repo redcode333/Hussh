@@ -106,6 +106,26 @@ function highEntropy(text: string): Hit[] {
   return hits;
 }
 
+const KEY_WORD = /(?<![a-z])(?:api[_-]?key|api|key|secret|token|password)s?(?![a-z])/i;
+const KEY_DISTANCE = 20;
+
+/** Long hex is usually a digest. Next to a word like "key" or "token" it is treated as a secret. */
+function keyedHex(text: string): Hit[] {
+  const hits: Hit[] = [];
+  const pattern = /(?<![A-Za-z0-9])[0-9a-f]{32,}(?![A-Za-z0-9])/gi;
+  // "apiKey" reads as "api Key".
+  const near = (s: string): boolean => KEY_WORD.test(s.replace(/([a-z])([A-Z])/g, '$1 $2'));
+  for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+    const end = m.index + m[0].length;
+    const before = text.slice(Math.max(0, m.index - KEY_DISTANCE), m.index);
+    if (/(?:sha\d+[-:]|h1:)$/i.test(before)) continue; // lockfile integrity hash
+    if (near(before) || near(text.slice(end, end + KEY_DISTANCE))) {
+      hits.push({ type: 'high-entropy', severity: 'high', start: m.index, end });
+    }
+  }
+  return hits;
+}
+
 export function detectSecrets(text: string): Hit[] {
   const hits: Hit[] = [];
   for (const [type, pattern, severity] of PATTERNS) {
@@ -114,5 +134,5 @@ export function detectSecrets(text: string): Hit[] {
       hits.push({ type, severity: severity ?? 'critical', start: m.index, end: m.index + m[0].length });
     }
   }
-  return [...hits, ...assignments(text), ...highEntropy(text)];
+  return [...hits, ...assignments(text), ...highEntropy(text), ...keyedHex(text)];
 }
