@@ -27,7 +27,7 @@ No app can be started yet.
 
 ### Engine gap fixes — 2026-12-20
 - Branch: `fix/engine-gaps`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/4
 - Built:
   - Cyrillic and Greek look-alike letters read as Latin, in words that also contain ASCII letters
   - "version 1.2.3.4" is not an IP; `this.local` and `x.local` used as code are not hosts
