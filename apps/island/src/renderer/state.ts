@@ -96,7 +96,7 @@ function dropHeight(drop: DropView): number {
   if (drop.phase === 'scanning') return 176;
   if (drop.phase !== 'done') return (drop.phase === 'error' ? 232 : 206) + (drop.recent.length > 0 ? 34 : 0);
   const rows = Math.ceil(drop.file.counts.length / 2);
-  return 272 + Math.max(0, rows - 1) * 22 + (drop.file.note ? 20 : 0) + (drop.recent.length > 1 ? 34 : 0);
+  return 252 + Math.max(0, rows - 1) * 22 + (drop.file.note ? 20 : 0) + (drop.recent.length > 1 ? 34 : 0);
 }
 
 export function dims(state: State): { width: number; height: number; radius: number } {

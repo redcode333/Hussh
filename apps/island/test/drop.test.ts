@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as demo from '../../../fixtures/make-files.ts';
 import { start } from '../../../server/test/helpers.ts';
 import { createDropZone, type FileEvent } from '../src/main/logic/files/drop.ts';
+import { FILL_BACK } from '../src/main/logic/files/clean.ts';
 import { createScanner } from '../src/main/logic/files/scanner.ts';
 import { createGuard } from '../src/main/logic/guard/controller.ts';
 import type { ForegroundWindow } from '../src/main/logic/guard/destinations.ts';
@@ -177,6 +178,18 @@ describe('drop zone', () => {
     await t.guard.tick();
     expect(t.os.clip.text).toBe(`Write to ${demo.email(1)} today.`);
   });
+
+  it('keeps a limited number to fill back, says so, and never reuses a number', async () => {
+    const t = setup();
+    const many = FILL_BACK + 50;
+    await t.drop.add([t.file('many.txt', Array.from({ length: many }, (_, i) => demo.email(i + 1)).join('\n'))]);
+    expect(done(t.drop.view()).note ?? '').toContain('only the first 20,000 can be filled back');
+    expect(Object.keys(t.guard.placeholders()).length).toBeLessThanOrEqual(FILL_BACK + 1);
+    expect(t.guard.placeholders()['[EMAIL_1]']).toBe(demo.email(1));
+    await t.drop.add([t.file('one.txt', 'mail other.person@example.test')]);
+    expect(readFileSync(join(dir, 'one.hussh.txt'), 'utf8')).toBe(`mail [EMAIL_${many + 1}]`);
+    expect(t.events[0]!.findings.length).toBeLessThanOrEqual(500);
+  }, 60_000);
 
   it('numbers placeholders after those already used by a copy', async () => {
     const t = setup();

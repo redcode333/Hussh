@@ -9,7 +9,6 @@ import {
 import { strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import mammoth from 'mammoth';
 import Papa from 'papaparse';
-import { PDFParse } from 'pdf-parse';
 import * as XLSX from 'xlsx';
 import { maskable } from '../../../shared/findings.ts';
 
@@ -25,6 +24,9 @@ export const LIMITS = {
   ratioFrom: MB,
 };
 const CHUNK = 256 * 1024;
+/** Placeholders kept for filling an AI reply back in. A customer table has hundreds of thousands. */
+export const FILL_BACK = 20_000;
+const SENT_FINDINGS = 500;
 /** Matches the engine: this many different emails or phones are rated high. */
 const BULK = 5;
 
@@ -139,7 +141,7 @@ function scanner({ session, companyList }: Options) {
         const print = salt ? fingerprint(f, salt) : null;
         findings.set(`${f.type}\n${f.severity}\n${print ?? ''}`, { type: f.type, severity: f.severity, ...(print ? { fingerprint: print } : {}) });
       }
-      return { counts, findings: [...findings.values()], before: score(all).score, after: score(rate([...left.values()])).score };
+      return { counts, findings: [...findings.values()].slice(0, SENT_FINDINGS), before: score(all).score, after: score(rate([...left.values()])).score };
     },
   };
 }
@@ -270,6 +272,8 @@ async function documentText(kind: 'docx' | 'pdf', bytes: Uint8Array): Promise<st
       throw new Unreadable('Could not open this Word file');
     }
   } else {
+    // Loaded only when there is a PDF: it brings a native module with it.
+    const { PDFParse } = await import('pdf-parse');
     // The parser takes ownership of what it is given, so it gets a copy.
     const parser = new PDFParse({ data: new Uint8Array(bytes) });
     try {
@@ -401,6 +405,17 @@ const KEPT: Record<Kind, string> = {
   zip: 'The same files, each cleaned the same way.',
 };
 
+/** The first ones, and the last of each kind so that later numbering starts after it. */
+function toKeep(placeholders: string[]): string[] {
+  if (placeholders.length <= FILL_BACK) return placeholders;
+  const last = new Map<string, string>();
+  for (const p of placeholders.slice(FILL_BACK)) {
+    const [, label = '', n = ''] = /^\[([A-Z_]+)_(\d+)\]$/.exec(p) ?? [];
+    if (Number(n) > Number(/(\d+)\]$/.exec(last.get(label) ?? '')?.[1] ?? 0)) last.set(label, p);
+  }
+  return [...placeholders.slice(0, FILL_BACK), ...last.values()];
+}
+
 export async function cleanFile(name: string, bytes: Uint8Array, options: Options): Promise<Cleaned> {
   const kind = kindOf(name);
   if (!kind) throw new Refused('Hussh cannot read this type of file');
@@ -408,9 +423,11 @@ export async function cleanFile(name: string, bytes: Uint8Array, options: Option
   const scan = scanner(options);
   const total: Total = { files: 0, bytes: 0, skipped: 0 };
   const out = await cleanOne(kind, bytes, scan, 1, total, options.progress);
+  const placeholders = [...scan.used];
   const notes = [
     ...(AS_TEXT.includes(kind) ? ['Cleaned as text — layout not kept'] : []),
     ...(total.skipped ? [`${total.skipped} ${total.skipped === 1 ? 'file' : 'files'} left out: Hussh cannot read ${total.skipped === 1 ? 'it' : 'them'}`] : []),
+    ...(placeholders.length > FILL_BACK ? [`Very many values: only the first ${FILL_BACK.toLocaleString('en-US')} can be filled back into a reply`] : []),
   ];
   return {
     outName: outName(name),
@@ -418,6 +435,6 @@ export async function cleanFile(name: string, bytes: Uint8Array, options: Option
     ...scan.report(options.salt),
     kept: KEPT[kind],
     ...(notes.length ? { note: notes.join('. ') } : {}),
-    placeholders: [...scan.used],
+    placeholders: toKeep(placeholders),
   };
 }

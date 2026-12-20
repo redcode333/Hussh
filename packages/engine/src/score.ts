@@ -73,7 +73,8 @@ function contents(findings: readonly Finding[]): string[] {
  */
 export function score(findings: readonly Finding[], destination?: Destination, options: { whispers?: number; bands?: Bands } = {}): Score {
   const points = findings.map((f) => POINTS[f.severity]);
-  const worst = Math.max(0, ...points);
+  // Not Math.max(...points): a large file has more findings than a call can take.
+  const worst = points.reduce((a, b) => Math.max(a, b), 0);
   const serious = points.filter((p) => p >= 75).length;
   const others = worst >= 75 ? serious - 1 : 0;
   const base = Math.min(100, worst + 5 * others);
