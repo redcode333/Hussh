@@ -9,6 +9,7 @@ function listen<T>(channel: string, listener: (value: T) => void): () => void {
 
 const api: HusshApi = {
   isDev: process.argv.includes('--hussh-dev'),
+  blur: process.argv.includes('--hussh-blur'),
   setHidden: (hidden) => ipcRenderer.invoke('set-hidden', hidden),
   paste: () => ipcRenderer.invoke('paste'),
   allowOriginal: (reason) => ipcRenderer.invoke('allow-original', reason),

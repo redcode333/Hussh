@@ -35,6 +35,8 @@ export interface Status extends GuardView {
 /** Everything the renderer can ask of the main process. */
 export interface HusshApi {
   isDev: boolean;
+  /** The system blurs what is behind the window. */
+  blur: boolean;
   /** Which items to hide, by position in the list. */
   setHidden(hidden: number[]): Promise<void>;
   /** Paste the cleaned text, or leave it on the clipboard when no AI tool is in front. */

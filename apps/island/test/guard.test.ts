@@ -197,6 +197,16 @@ describe('clipboard guard', () => {
     expect(store.clips()).toEqual([]);
   });
 
+  it('clears an earlier original on time, with nothing else happening', async () => {
+    const t = setup();
+    await t.copy(SECRET);
+    await t.copy('lunch at one?');
+    expect(store.clips()).toHaveLength(1);
+    t.os.now += KEEP_MS;
+    await t.guard.tick();
+    expect(store.clips()).toEqual([]);
+  });
+
   it('holds unknown tools when the policy says so, and uses the policy bands', async () => {
     const t = setup({ holdUnknownTools: true, bands: { warn: 26, clean: 51, hold: 99 } });
     await t.copy('mail demo.user@example.test');

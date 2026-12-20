@@ -83,7 +83,7 @@ async function openPage(name, title, note, area) {
   };
 }
 
-const app = await _electron.launch({ executablePath: require('electron'), args: [appDir, `--user-data-dir=${join(work, 'hussh')}`] });
+const app = await _electron.launch({ executablePath: require('electron'), args: [appDir, `--user-data-dir=${join(work, 'hussh')}`], env: { ...process.env } });
 let saved = '';
 let ai;
 let notes;

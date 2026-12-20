@@ -1,13 +1,15 @@
+import type { Glass } from './glass.ts';
+
 export interface Size { width: number; height: number }
 export interface Rect extends Size { x: number; y: number }
 
 /** Room around the island for its shadow. */
 export const MARGIN = { x: 48, top: 22, bottom: 72 };
 
-export const windowSize = (island: Size): Size => ({
-  width: Math.ceil(island.width) + MARGIN.x * 2,
-  height: Math.ceil(island.height) + MARGIN.top + MARGIN.bottom,
-});
+export const windowSize = (island: Size, glass: Glass = 'none'): Size =>
+  glass === 'none'
+    ? { width: Math.ceil(island.width) + MARGIN.x * 2, height: Math.ceil(island.height) + MARGIN.top + MARGIN.bottom }
+    : { width: Math.ceil(island.width), height: Math.ceil(island.height) };
 
 /** Top centre of a display's work area. */
 export const topCentre = (workArea: Rect, size: Size): Rect => ({

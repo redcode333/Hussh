@@ -1,19 +1,20 @@
 import { join } from 'node:path';
-import { hostname, userInfo } from 'node:os';
+import { hostname, release, userInfo } from 'node:os';
 import { warmUp } from '@hussh/engine';
 import {
-  app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell, Tray,
+  app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, safeStorage, screen, session, shell, Tray,
   type IpcMainEvent, type IpcMainInvokeEvent,
 } from 'electron';
 import type { Notice, Status } from '../shared/types.ts';
 import { createGuard } from './logic/guard/controller.ts';
 import { createClipVault, type Sealer } from './logic/guard/vault.ts';
+import { glassFor, type Glass } from './logic/glass.ts';
 import { createOutbox } from './logic/outbox.ts';
 import { pauseFrom } from './logic/pause.ts';
 import { createSession } from './logic/session.ts';
 import { openStore } from './logic/store.ts';
 import { createSync } from './logic/sync.ts';
-import { planResize, topCentre, windowSize, type Size } from './logic/window.ts';
+import { MARGIN, planResize, topCentre, windowSize, type Size } from './logic/window.ts';
 import { createClipboard } from './native/clipboard.ts';
 import { createForeground } from './native/foreground.ts';
 import { loadKeys } from './native/keys.ts';
@@ -32,6 +33,8 @@ let settingsWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let notice: Notice | null = null;
 let size: Size = windowSize({ width: 280, height: 48 });
+// Decided once the app is ready.
+let glass: Glass = 'none';
 let shrink: NodeJS.Timeout | undefined;
 
 const preload = join(import.meta.dirname, '../preload/index.cjs');
@@ -49,15 +52,30 @@ function load(window: BrowserWindow, hash = ''): void {
   else void window.loadFile(join(import.meta.dirname, '../renderer/index.html'), { hash });
 }
 
-const place = (): void => {
-  island?.setBounds(topCentre(screen.getPrimaryDisplay().workArea, size));
+/** With real blur the window is the island, so it sits where the island would. */
+const bounds = () => {
+  const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
+  const gap = glass === 'none' ? 0 : MARGIN.top;
+  return topCentre({ x, y: y + gap, width, height }, size);
+};
+const place = (): void => island?.setBounds(bounds());
+
+const GLASS_WINDOW = {
+  none: { transparent: true, hasShadow: false },
+  acrylic: { backgroundColor: '#00000000', backgroundMaterial: 'acrylic' as const, hasShadow: true },
+  vibrancy: { transparent: true, vibrancy: 'hud' as const, visualEffectState: 'active' as const, hasShadow: true },
 };
 
 function createIsland(): void {
   island = new BrowserWindow({
-    ...topCentre(screen.getPrimaryDisplay().workArea, size),
-    frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
-    fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, webPreferences,
+    ...bounds(),
+    ...GLASS_WINDOW[glass],
+    frame: false, resizable: false, movable: false, minimizable: false, maximizable: false,
+    fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, show: false,
+    webPreferences: {
+      ...webPreferences,
+      additionalArguments: [...webPreferences.additionalArguments, ...(glass === 'none' ? [] : ['--hussh-blur'])],
+    },
   });
   island.setAlwaysOnTop(true, 'screen-saver');
   island.setIgnoreMouseEvents(true, { forward: true });
@@ -228,8 +246,9 @@ function start(): void {
   });
   ipcMain.on('resize', (event, width: number, height: number) => {
     if (!ours(event) || !Number.isFinite(width) || !Number.isFinite(height)) return;
-    const target = windowSize({ width: Math.min(width, 1200), height: Math.min(height, 800) });
-    const plan = planResize(size, target);
+    const target = windowSize({ width: Math.min(width, 1200), height: Math.min(height, 800) }, glass);
+    // A blurred window shows its whole area, so it cannot be larger than the island for a moment.
+    const plan = glass === 'none' ? planResize(size, target) : { now: target, later: null };
     clearTimeout(shrink);
     size = plan.now;
     place();
@@ -241,6 +260,13 @@ function start(): void {
     }
   });
 
+  glass = glassFor({
+    platform: process.platform,
+    release: release(),
+    reducedTransparency: nativeTheme.prefersReducedTransparency,
+    off: process.env['HUSSH_BLUR'] === '0',
+  });
+  size = windowSize({ width: 280, height: 48 }, glass);
   createIsland();
   createTray(() => void guard.pause(pauseFrom(Date.now())));
   for (const change of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {

@@ -13,6 +13,7 @@ function bridge(today: Summary = summary()) {
   let listener: (status: Status) => void = () => {};
   const api: HusshApi = {
     isDev: true,
+    blur: false,
     setHidden: record('setHidden'),
     paste: record('paste'),
     allowOriginal: record('allowOriginal'),

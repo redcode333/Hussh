@@ -50,6 +50,8 @@ interface Card {
   filled: number;
 }
 
+const PURGE_MS = 60_000;
+
 // Windows may hand text back with other line endings than it was given.
 const hashOf = (text: string): string => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex');
 const allOf = (findings: readonly Finding[]): Set<number> => new Set(maskable(findings).map((_, i) => i));
@@ -65,6 +67,7 @@ export function createGuard(deps: GuardDeps) {
   let seq = 0;
   let queue: Promise<unknown> = Promise.resolve();
   let published = '';
+  let purged = now();
 
   /** Everything that changes state goes through here, one at a time. */
   function run<T>(task: () => Promise<T> | T): Promise<T> {
@@ -244,6 +247,11 @@ export function createGuard(deps: GuardDeps) {
     watchingPaste: (): boolean => state.pausedUntil === null && state.held !== null,
 
     tick: () => run(async () => {
+      // Earlier originals have their own time limit, whatever is on the clipboard now.
+      if (now() - purged >= PURGE_MS) {
+        purged = now();
+        vault.purge(purged);
+      }
       await apply({ type: 'tick', now: now() });
       if (state.pausedUntil !== null) return;
       const front = await deps.foreground();
