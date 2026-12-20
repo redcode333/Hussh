@@ -1,0 +1,4 @@
+# Fake values, for trying Agent Guard. Copy to .env in a scratch folder.
+DB_HOST=db.demo.example.test
+DB_PASSWORD=not-a-real-pass
+API_TOKEN=not-a-real-token-value

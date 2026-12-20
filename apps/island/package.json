@@ -39,6 +39,7 @@
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.json",
     "demo": "node scripts/demo.mjs",
-    "demo:drop": "node scripts/drop-demo.mjs"
+    "demo:drop": "node scripts/drop-demo.mjs",
+    "demo:agent": "node scripts/agent-demo.mjs"
   }
 }

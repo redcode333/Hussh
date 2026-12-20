@@ -10,6 +10,8 @@ export interface Policy {
   bands: Bands;
   holdUnknownTools: boolean;
   companyTool?: CompanyTool;
+  /** Coding agents are stopped while Hussh is not running. */
+  failClosed?: boolean;
   /** Empty until a policy has arrived: then nothing can be fingerprinted. */
   fingerprintSalt: string;
   /** The company's words as salted hashes; absent until an admin has added any. */

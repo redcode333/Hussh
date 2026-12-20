@@ -1,3 +1,4 @@
+import { NO_AGENT } from '../src/shared/agent.ts';
 import { EMPTY_DROP, type DoneFile } from '../src/shared/drop.ts';
 import type { ClipView, Status, Summary } from '../src/shared/types.ts';
 
@@ -13,7 +14,7 @@ export const clip = (over: Partial<ClipView> = {}): ClipView => ({
 });
 
 export const status = (over: Partial<Status> = {}): Status => ({
-  pausedUntil: null, clip: null, held: false, companyTool: null, judged: null, flash: null, surface: null, notice: null, drop: EMPTY_DROP, ...over,
+  pausedUntil: null, clip: null, held: false, companyTool: null, judged: null, flash: null, surface: null, notice: null, drop: EMPTY_DROP, agent: NO_AGENT, ...over,
 });
 
 export const doneFile = (over: Partial<DoneFile> = {}): DoneFile => ({

@@ -1,12 +1,15 @@
 import { join } from 'node:path';
-import { hostname, release, userInfo } from 'node:os';
+import { homedir, hostname, release, userInfo } from 'node:os';
 import { warmUp } from '@hussh/engine';
+import hookSource from '../../../../hooks/hussh-pretooluse.mjs?raw';
 import workerPath from './logic/files/worker.ts?modulePath';
 import {
   app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, safeStorage, screen, session, shell, Tray,
   type IpcMainEvent, type IpcMainInvokeEvent,
 } from 'electron';
 import type { Notice, Status } from '../shared/types.ts';
+import { createAgentGuard } from './logic/agent/bridge.ts';
+import { agentSetup, copyScript, installGuard, removeGuard } from './logic/agent/install.ts';
 import { createDropZone } from './logic/files/drop.ts';
 import { createScanner } from './logic/files/scanner.ts';
 import { createGuard } from './logic/guard/controller.ts';
@@ -97,7 +100,7 @@ function openSettings(): void {
     settingsWindow.focus();
     return;
   }
-  settingsWindow = new BrowserWindow({ width: 440, height: 380, useContentSize: true, resizable: false, title: 'Hussh settings', autoHideMenuBar: true, webPreferences });
+  settingsWindow = new BrowserWindow({ width: 480, height: 640, useContentSize: true, title: 'Hussh settings', autoHideMenuBar: true, webPreferences });
   settingsWindow.on('closed', () => {
     settingsWindow = null;
   });
@@ -145,7 +148,7 @@ function start(): void {
   const foreground = createForeground(process.pid);
   const keys = loadKeys();
 
-  const status = (): Status => ({ ...guard.view(), notice, drop: drop.view() });
+  const status = (): Status => ({ ...guard.view(), notice, drop: drop.view(), agent: agent.view() });
   const pushStatus = (): void => island?.webContents.send('status', status());
 
   // Without a server nothing is queued: there is nowhere for it to go.
@@ -185,6 +188,19 @@ function start(): void {
     changed: pushStatus,
   });
 
+  const agent = createAgentGuard({
+    file: join(homedir(), '.hussh', 'agent.json'),
+    rules: () => sync.policy(),
+    report,
+    now: Date.now,
+    changed: pushStatus,
+  });
+  const claude = {
+    settings: join(homedir(), '.claude', 'settings.json'),
+    script: join(homedir(), '.hussh', 'hussh-pretooluse.mjs'),
+    source: hookSource,
+  };
+
   const poll = async (): Promise<void> => {
     await sync.refreshSummary();
     try {
@@ -202,7 +218,10 @@ function start(): void {
     words = companyList?.version ?? 0;
     warmUp({ companyList });
   };
-  const rules = (): void => void sync.refreshRules().then(loadWords, () => {});
+  const rules = (): void => void sync.refreshRules().then(() => {
+    loadWords();
+    agent.syncFile();
+  }, () => {});
 
   // One look at a time: a slow one must not pile up others behind it.
   let looking = false;
@@ -231,6 +250,17 @@ function start(): void {
     if (paste && !pasteWas) void guard.paste();
     pasteWas = paste;
   };
+
+  handle('open-settings', () => openSettings());
+  handle('agent-setup', () => agentSetup(claude));
+  handle('agent-install', () => {
+    installGuard(claude);
+    return agentSetup(claude);
+  });
+  handle('agent-remove', () => {
+    removeGuard(claude);
+    return agentSetup(claude);
+  });
 
   handle('set-hidden', (hidden: number[]) => guard.setHidden(Array.isArray(hidden) ? hidden : []));
   handle('paste', async () => {
@@ -356,6 +386,13 @@ function start(): void {
     setInterval(watchKeys, KEYS_MS);
     setInterval(watchDrag, DRAG_MS);
   });
+  // The hook is kept up to date on disk, for those who add it to their settings by hand.
+  try {
+    copyScript(claude);
+  } catch (error) {
+    console.error('Could not write the Agent Guard hook', error instanceof Error ? error.name : typeof error);
+  }
+  void agent.start();
   rules();
   void poll();
   setInterval(() => void poll(), SERVER_MS);
@@ -368,6 +405,7 @@ function start(): void {
     if (restored) return;
     event.preventDefault();
     drop.cancel();
+    void agent.stop();
     void guard.stop().finally(() => {
       restored = true;
       app.quit();

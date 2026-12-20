@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useState, type DragEvent } from 'react';
 import type { HusshApi, Status, Summary } from '../shared/types.ts';
+import { Agents } from './components/Agents.tsx';
 import { Clipboard } from './components/Clipboard.tsx';
 import { Drop } from './components/Drop.tsx';
 import { Home } from './components/Home.tsx';
@@ -16,7 +17,7 @@ const values = (n: number): string => `${n} ${n === 1 ? 'value' : 'values'}`;
 const hasFiles = (e: DragEvent | globalThis.DragEvent): boolean => e.dataTransfer?.types.includes('Files') ?? false;
 
 /** The two halves of the pill. */
-function pillText({ guard, done, drop }: State, summary: Summary): { title: string; side: string; good?: boolean } {
+function pillText({ guard, done, drop, agent }: State, summary: Summary): { title: string; side: string; good?: boolean } {
   if (drop.phase === 'scanning') return { title: 'Reading a file', side: `${Math.round(drop.progress * 100)}%` };
   if (done?.kind === 'pasted') {
     return done.score <= 25
@@ -26,6 +27,7 @@ function pillText({ guard, done, drop }: State, summary: Summary): { title: stri
   if (done?.kind === 'filled') return { title: `Filled back ${values(done.count)}`, side: '', good: true };
   if (done?.kind === 'ready') return { title: 'Cleaned', side: 'press Ctrl+V', good: true };
   if (done?.kind === 'original') return { title: 'Original for 60 s', side: 'press Ctrl+V' };
+  if (agent.alert) return { title: 'Agent held', side: agent.folder ?? '' };
   if (guard.pausedUntil !== null) {
     return { title: `Paused · ${Math.max(1, Math.ceil((guard.pausedUntil - Date.now()) / 60_000))} min`, side: '' };
   }
@@ -121,7 +123,7 @@ export function App({ api }: { api: HusshApi }) {
     home: guard.pausedUntil !== null ? 'Paused' : 'Protected',
     clip: tool ? `${tool} is in front` : 'Watching your clipboard',
     drop: 'Files never leave this laptop',
-    agents: 'No agents connected',
+    agents: { listening: 'Listening on 127.0.0.1:47821', off: 'Not listening', error: 'Not listening' }[state.agent.state],
   }[state.tab];
   const pill = pillText(state, summary);
 
@@ -201,12 +203,7 @@ export function App({ api }: { api: HusshApi }) {
           {state.tab === 'home' && <Home summary={summary} />}
           {state.tab === 'clip' && <Clipboard key={guard.clip?.id} guard={guard} api={api} />}
           {state.tab === 'drop' && <Drop drop={state.drop} api={api} />}
-          {state.tab === 'agents' && (
-            <div className="enter tile panel">
-              <strong>No agents connected</strong>
-              <span className="small">Agent Guard, which holds a coding agent’s read of secrets, is not built yet.</span>
-            </div>
-          )}
+          {state.tab === 'agents' && <Agents agent={state.agent} api={api} />}
         </div>
       )}
     </div>
