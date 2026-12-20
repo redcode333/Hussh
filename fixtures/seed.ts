@@ -1,0 +1,124 @@
+/**
+ * DEMO DATA ONLY. Fills an empty database with a made-up organisation: three assets,
+ * two AI tools marked as checked and 50 events over two weeks. No real people or secrets.
+ *
+ *   npm run seed -w server     (uses the same environment as the server)
+ */
+import { fingerprint, type FindingType } from '@hussh/engine';
+import { buildApp } from '../server/src/app.ts';
+import { loadConfig } from '../server/src/config.ts';
+import { ingest, registerDevice } from '../server/src/services/events.ts';
+import { rawDataTypes } from '../server/src/services/guard.ts';
+import { assetSchema, eventSchema, trustSchema, type EventInput } from '../server/src/services/schemas.ts';
+import { saveAsset } from '../server/src/services/whispers.ts';
+
+const { app, ctx } = await buildApp(loadConfig(process.env));
+const { db, t } = ctx.store;
+
+if ((await db.select().from(t.events).limit(1)).length > 0) {
+  console.error('The database already has events. Demo data is only added to an empty one.');
+  await app.close();
+  process.exit(1);
+}
+
+const print = (type: FindingType, value: string): string =>
+  fingerprint({ type, severity: 'low', start: 0, end: 0, value, canonical: value, source: 'plain' }, ctx.salt) ?? '';
+
+const HOST = 'demo-payments-db.int.corp';
+const assets = [
+  { name: 'payment-engine', criticality: 3, pieces: [
+    { name: 'payments database', kind: 'host', fingerprints: [print('internal-host', HOST)] },
+    { name: 'ledger table', kind: 'table', fingerprints: [print('table-name', 'demo_ledger')] },
+    { name: 'refund endpoint', kind: 'endpoint', pattern: '/api/demo-refunds' },
+    { name: 'settlement tables', kind: 'table', pattern: 'demo_settlement_*' },
+    { name: 'payment auth', kind: 'auth', pattern: 'demo-payments-auth.ts' },
+  ] },
+  { name: 'customer-records', criticality: 2, pieces: [
+    { name: 'customer table', kind: 'table', pattern: 'demo_customers' },
+    { name: 'customer endpoint', kind: 'endpoint', pattern: '/api/demo-customers' },
+    { name: 'address table', kind: 'table', pattern: 'demo_addresses' },
+  ] },
+  { name: 'sign-in service', criticality: 3, pieces: [
+    { name: 'session store', kind: 'auth', pattern: 'demo-session-store.ts' },
+    { name: 'token endpoint', kind: 'endpoint', pattern: '/api/demo-token' },
+  ] },
+];
+for (const asset of assets) await saveAsset(ctx, assetSchema.parse(asset));
+
+for (const [match, name, accountType, exposure] of [
+  ['demo-assistant.example.test', 'DEMO company assistant', 'company', 0.4],
+  ['demo-chat.example.test', 'DEMO consumer chat', 'consumer', 0.7],
+] as const) {
+  const entry = trustSchema.parse({
+    match, name, accountType, exposure, trainsOnInputs: 'no', retention: '30 days (demo)',
+    enterpriseTier: 'demo', source: 'DEMO DATA', checkedAt: '2026-12-20',
+  });
+  await db.insert(t.trust).values({ match, entry: JSON.stringify(entry) }).onConflictDoNothing();
+}
+
+const laptops = [];
+for (const [index, team] of ['payments', 'payments', 'support', 'platform'].entries()) {
+  const { deviceId } = await registerDevice(ctx, `DEMO-laptop-${index + 1}`, team);
+  laptops.push({ id: deviceId, team });
+}
+
+const tools = {
+  personal: { app: 'ChatGPT', domain: 'chatgpt.com', accountType: 'personal' },
+  company: { app: 'DEMO company assistant', domain: 'demo-assistant.example.test', accountType: 'company' },
+  consumer: { app: 'DEMO consumer chat', domain: 'demo-chat.example.test', accountType: 'consumer' },
+} as const;
+
+interface Step extends Partial<EventInput> {
+  user: number;
+  day: number;
+}
+const finding = (type: string, severity: 'critical' | 'high' | 'medium' | 'low', value?: string) => ({
+  type, severity, ...(value ? { fingerprint: print(type as FindingType, value) } : {}),
+});
+
+// The story: one person describes the payment engine to a personal chatbot, a piece at a time.
+const story: Step[] = [
+  { user: 0, day: 6, maskedPreview: 'why is SELECT * FROM demo_ledger slow?', findings: [finding('table-name', 'low', 'demo_ledger')] },
+  { user: 0, day: 5, maskedPreview: 'POST /api/demo-refunds returns 500', findings: [finding('api-path', 'low', '/api/demo-refunds')] },
+  { user: 0, day: 3, maskedPreview: 'join demo_settlement_batches to demo_ledger', findings: [finding('table-name', 'low', 'demo_settlement_batches')] },
+  { user: 0, day: 1, maskedPreview: 'review demo-payments-auth.ts', score: 38, band: 'warn', findings: [finding('auth-logic', 'low', 'demo-payments-auth.ts')] },
+  { user: 1, day: 2, action: 'held', band: 'hold', score: 95, maskedPreview: 'key is [KEY_1]', findings: [finding('aws-access-key', 'critical', 'demo-fingerprint-only-1')] },
+  { user: 2, day: 4, action: 'blocked', band: 'hold', score: 100, kind: 'file', maskedPreview: 'export of demo_customers, [EMAIL_1] [PHONE_1]', findings: [finding('email', 'high'), finding('phone', 'high')] },
+  { user: 3, day: 1, action: 'held', band: 'hold', score: 80, kind: 'agent', maskedPreview: 'agent asked to read the env file', findings: [finding('secret-assignment', 'critical', 'demo-fingerprint-only-2')] },
+  { user: 2, day: 0, kind: 'exception', score: 50, band: 'warn', reason: 'DEMO: customer asked us to check their address', maskedPreview: 'mail to [EMAIL_1]', findings: [finding('email', 'medium')] },
+];
+
+const filler: Step[] = Array.from({ length: 50 - story.length }, (_, i) => {
+  const cleaned = i % 3 === 0;
+  return {
+    user: (i % 3) + 1,
+    day: i % 14,
+    destination: i % 2 === 0 ? tools.company : tools.consumer,
+    action: cleaned ? 'cleaned' : 'allowed',
+    band: cleaned ? 'clean' : 'allow',
+    score: cleaned ? 53 : i % 5,
+    maskedPreview: cleaned ? 'draft a reply to [EMAIL_1] about order 1042' : 'how do I centre a div?',
+    findings: cleaned ? [finding('email', 'medium')] : [],
+  };
+});
+
+const DAY = 86_400_000;
+let added = 0;
+for (const { user, day, ...over } of [...story, ...filler].sort((a, b) => b.day - a.day)) {
+  const laptop = laptops[user];
+  if (!laptop) throw new Error('No such demo laptop');
+  const event = eventSchema.parse({
+    pseudonymousUser: `demo-user-${user + 1}`, kind: 'paste', destination: tools.personal,
+    findings: [], score: 20, band: 'allow', action: 'allowed',
+    ts: new Date(Date.now() - day * DAY - (50 - added) * 60_000).toISOString(),
+    ...over,
+  });
+  const raw = rawDataTypes(event);
+  if (raw.length > 0) throw new Error(`Demo event ${added} would be refused: ${raw.join(', ')}`);
+  await ctx.lock(() => ingest(ctx, laptop, event));
+  added++;
+}
+
+const cases = await db.select().from(t.cases);
+console.log(`Added DEMO data: ${assets.length} assets, ${added} events, ${cases.length} cases.`);
+await app.close();

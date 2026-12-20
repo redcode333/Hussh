@@ -1,0 +1,66 @@
+import cookie from '@fastify/cookie';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { Sessions } from './auth.ts';
+import type { Config } from './config.ts';
+import { openStore } from './db/open.ts';
+import { HttpError } from './http.ts';
+import { adminRoutes } from './routes/admin.ts';
+import { deviceRoutes } from './routes/device.ts';
+import { createContext, type Context } from './services/context.ts';
+
+export interface Limits {
+  global: number;
+  login: number;
+  register: number;
+  events: number;
+}
+
+/** Requests per minute, per address. */
+export const DEFAULT_LIMITS: Limits = { global: 300, login: 5, register: 10, events: 120 };
+
+export interface Deps {
+  ctx: Context;
+  config: Config;
+  sessions: Sessions;
+  limits: Limits;
+}
+
+export async function buildApp(
+  config: Config,
+  options: { limits?: Partial<Limits>; schema?: string } = {},
+): Promise<{ app: FastifyInstance; ctx: Context }> {
+  const store = await openStore({ databaseUrl: config.DATABASE_URL, sqlitePath: config.SQLITE_PATH, schema: options.schema });
+  let ctx: Context;
+  try {
+    ctx = await createContext(store, config.SERVER_MASTER_KEY);
+  } catch (error) {
+    await store.close();
+    throw error;
+  }
+  const limits = { ...DEFAULT_LIMITS, ...options.limits };
+  // Request bodies are never logged.
+  const app = Fastify({ logger: false, bodyLimit: 256 * 1024 });
+  await app.register(cookie);
+  await app.register(rateLimit, { max: limits.global, timeWindow: '1 minute' });
+
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof HttpError) return reply.status(error.status).send({ error: error.message, code: error.code });
+    const status = (error as { statusCode?: number }).statusCode ?? 500;
+    if (status === 429) return reply.status(429).send({ error: 'Too many requests', code: 'rate_limited' });
+    if (status < 500) return reply.status(status).send({ error: 'Bad request', code: 'invalid_request' });
+    console.error(error);
+    return reply.status(500).send({ error: 'Something went wrong', code: 'internal' });
+  });
+  app.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: 'Not found', code: 'not_found' }));
+
+  const deps: Deps = { ctx, config, sessions: new Sessions(), limits };
+  app.get('/healthz', async () => {
+    await store.raw('SELECT 1');
+    return { ok: true };
+  });
+  deviceRoutes(app, deps);
+  adminRoutes(app, deps);
+  app.addHook('onClose', () => store.close());
+  return { app, ctx };
+}

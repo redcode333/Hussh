@@ -27,7 +27,7 @@ import { buildCompanyList, detect, fingerprint } from '@hussh/engine';
 const salt = 'per-organisation-random-string';
 const companyList = buildCompanyList(['Project Nimbus'], salt);  // ship this, not the words
 const found = detect('the project-nimbus launch', { companyList });
-fingerprint(found[0]!, salt);                        // 64 hex characters
+fingerprint(found[0]!, salt);                        // null: a codename is never fingerprinted
 ```
 
 ## API
@@ -40,7 +40,7 @@ fingerprint(found[0]!, salt);                        // 64 hex characters
 | `mask(text, findings, session?)` | `{ text, vault }` |
 | `rehydrate(text, vault)` | text with real values restored |
 | `score(findings, destination?, { whispers? })` | `{ score, band, reasons }` |
-| `fingerprint(finding, orgSalt)` | salted SHA-256 hex |
+| `fingerprint(finding, orgSalt)` | salted SHA-256 hex, or `null` unless the finding is a secret, hostname or structure name |
 | `buildCompanyList(terms, salt)` | `{ salt, hashes, bloom }`: a Bloom filter prefilter plus salted SHA-256 to confirm |
 | `hashTerm(term, salt)` | one term's salted SHA-256 |
 | `warmUp({ companyList? })` | nothing; call once at start-up |

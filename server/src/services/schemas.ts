@@ -1,0 +1,72 @@
+import { z } from 'zod';
+
+const short = z.string().min(1).max(100);
+export const fingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const registerSchema = z.strictObject({ enrolmentCode: z.string().max(200), deviceName: short, team: short.optional() });
+
+export const eventSchema = z.strictObject({
+  pseudonymousUser: z.string().regex(/^[\w.-]{1,64}$/),
+  kind: z.enum(['paste', 'file', 'agent', 'exception']),
+  destination: z.strictObject({ app: short, domain: z.string().max(200), accountType: z.enum(['company', 'consumer', 'personal', 'unknown']) }),
+  findings: z.array(z.strictObject({
+    type: z.string().regex(/^[a-z-]{1,40}$/),
+    severity: z.enum(['critical', 'high', 'medium', 'low']),
+    fingerprint: fingerprintSchema.optional(),
+  })).max(500),
+  score: z.number().int().min(0).max(100),
+  band: z.enum(['allow', 'warn', 'clean', 'hold']),
+  action: z.enum(['allowed', 'cleaned', 'held', 'blocked']),
+  maskedPreview: z.string().max(500).optional(),
+  reason: z.string().max(500).optional(),
+  ts: z.iso.datetime(),
+});
+
+const bands = z.strictObject({ warn: z.number().int(), clean: z.number().int(), hold: z.number().int() })
+  .refine((b) => b.warn > 0 && b.warn < b.clean && b.clean < b.hold && b.hold <= 100, 'bands must rise');
+const threshold = z.number().gt(0).max(1);
+
+export const policySchema = z.strictObject({
+  bands,
+  whispersThreshold: threshold,
+  holdUnknownTools: z.boolean(),
+  teams: z.record(z.string().max(100), z.strictObject({
+    bands: bands.optional(), whispersThreshold: threshold.optional(), holdUnknownTools: z.boolean().optional(),
+  })),
+});
+
+export const trustSchema = z.strictObject({
+  match: z.string().min(1).max(200),
+  name: short,
+  trainsOnInputs: z.enum(['yes', 'no', 'unknown']),
+  retention: short,
+  enterpriseTier: short,
+  accountType: z.enum(['company', 'consumer', 'personal', 'unknown']),
+  exposure: z.union([z.literal(0.4), z.literal(0.7), z.literal(1)]),
+  source: z.string().max(300),
+  checkedAt: short,
+});
+
+export const assetSchema = z.strictObject({
+  name: short,
+  criticality: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  pieces: z.array(z.strictObject({
+    name: short,
+    kind: z.enum(['table', 'endpoint', 'host', 'auth', 'secret']),
+    /** Salted SHA-256, as devices send them. Stored as HMAC. */
+    fingerprints: z.array(fingerprintSchema).max(50).optional(),
+    /** A name to look for in masked previews; * stands for any letters or digits. */
+    pattern: z.string().min(3).max(100).optional(),
+  }).refine((p) => p.pattern !== undefined || (p.fingerprints?.length ?? 0) > 0, 'needs fingerprints or a pattern')).min(1).max(100),
+});
+
+export const actionSchema = z.strictObject({
+  action: z.enum(['request-key-rotation', 'nudge', 'approve-cleaned', 'mark-expected', 'close', 'reopen', 'open-investigation']),
+  note: z.string().max(500).optional(),
+});
+
+export type EventInput = z.infer<typeof eventSchema>;
+export type Policy = z.infer<typeof policySchema>;
+export type TrustEntry = z.infer<typeof trustSchema>;
+export type AssetInput = z.infer<typeof assetSchema>;
+export type CaseAction = z.infer<typeof actionSchema>['action'];
