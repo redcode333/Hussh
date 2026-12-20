@@ -1,27 +1,49 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
-import { maskable } from '../shared/findings.ts';
 import type { HusshApi, Status, Summary } from '../shared/types.ts';
 import { Clipboard } from './components/Clipboard.tsx';
 import { Home } from './components/Home.tsx';
 import { nameOf, worst } from './labels.ts';
 import { Owl } from './owl.tsx';
-import { dims, initialState, moodFor, reduce, riskFor, type Tab } from './state.ts';
+import { dims, initialState, moodFor, reduce, type State, type Tab } from './state.ts';
 
 const TABS: [Tab, string][] = [['home', 'Home'], ['clip', 'Clipboard'], ['drop', 'Drop zone'], ['agents', 'Agents']];
-const NO_PASTES: Summary = { exposure: null, pastes: 0, cleaned: 0, destinations: [] };
+const NO_PASTES: Summary = { exposure: null, pastes: 0, cleaned: 0, destinations: [], whispers: [], syncedAt: null, offline: false };
 const DONE_MS = 4000;
+
+const values = (n: number): string => `${n} ${n === 1 ? 'value' : 'values'}`;
+
+/** The two halves of the pill. */
+function pillText({ guard, done }: State, summary: Summary): { title: string; side: string; good?: boolean } {
+  if (done?.kind === 'pasted') {
+    return done.score <= 25
+      ? { title: 'Pasted safely', side: `${done.count} hidden`, good: true }
+      : { title: 'Pasted', side: `risk ${done.score}` };
+  }
+  if (done?.kind === 'filled') return { title: `Filled back ${values(done.count)}`, side: '', good: true };
+  if (done?.kind === 'ready') return { title: 'Cleaned', side: 'press Ctrl+V', good: true };
+  if (done?.kind === 'original') return { title: 'Original for 60 s', side: 'press Ctrl+V' };
+  if (guard.pausedUntil !== null) {
+    return { title: `Paused · ${Math.max(1, Math.ceil((guard.pausedUntil - Date.now()) / 60_000))} min`, side: '' };
+  }
+  return { title: guard.held ? 'Held' : 'Protected', side: summary.exposure === null ? 'no pastes yet' : `exposure ${summary.exposure}` };
+}
 
 export function App({ api }: { api: HusshApi }) {
   const [state, dispatch] = useReducer(reduce, initialState);
   const [summary, setSummary] = useState(NO_PASTES);
+  const [company, setCompany] = useState(false);
+  const [, setMinute] = useState(0);
   const size = dims(state);
+  const { guard } = state;
 
   const refresh = useCallback(() => void api.summary().then(setSummary), [api]);
-  useEffect(refresh, [refresh, state.stage]);
+  useEffect(refresh, [refresh, state.stage, state.done]);
 
   useEffect(() => {
-    const apply = ({ pausedUntil, notice }: Status) =>
-      dispatch({ type: 'status', paused: pausedUntil !== null && pausedUntil > Date.now(), notice });
+    const apply = (status: Status) => {
+      dispatch({ type: 'status', status });
+      refresh();
+    };
     void api.status().then(apply);
     const stopStatus = api.onStatus(apply);
     const stopOpen = api.onOpen(() => dispatch({ type: 'expand' }));
@@ -29,7 +51,7 @@ export function App({ api }: { api: HusshApi }) {
       stopStatus();
       stopOpen();
     };
-  }, [api]);
+  }, [api, refresh]);
 
   useEffect(() => api.resize(size.width, size.height), [api, size.width, size.height]);
 
@@ -40,6 +62,12 @@ export function App({ api }: { api: HusshApi }) {
   }, [state.done]);
 
   useEffect(() => {
+    if (guard.pausedUntil === null) return undefined;
+    const timer = setInterval(() => setMinute((n) => n + 1), 5000);
+    return () => clearInterval(timer);
+  }, [guard.pausedUntil]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') dispatch({ type: 'collapse' });
     };
@@ -47,39 +75,20 @@ export function App({ api }: { api: HusshApi }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const check = (text: string, asCopy: boolean) =>
-    void api.analyze(text).then(({ findings }) => dispatch({ type: 'analyzed', text, findings, asCopy }));
-
-  const copy = () => {
-    const { clip, destination } = state;
-    if (!clip) return;
-    const { score } = riskFor(state);
-    void api.commit({ text: clip.text, hidden: [...clip.hidden], destination }).then(({ hidden }) => {
-      dispatch({ type: 'committed', hidden, score });
-      refresh();
-    });
-  };
-
   const dismiss = () => {
-    if (!state.notice) return;
-    void api.dismissNotice(state.notice.id);
-    dispatch({ type: 'status', paused: state.paused, notice: null });
+    if (state.notice) void api.dismissNotice(state.notice.id);
   };
 
-  const mood = moodFor(state);
-  const caught = state.clip ? worst(maskable(state.clip.findings)) : undefined;
+  const mood = moodFor(state, summary.whispers.some((w) => w.raised));
+  const item = guard.clip ? worst(guard.clip.items) : undefined;
+  const tool = guard.clip?.tool;
   const note = {
-    home: state.paused ? 'Paused' : 'Protected',
-    clip: `Scored for a ${state.destination} tool`,
+    home: guard.pausedUntil !== null ? 'Paused' : 'Protected',
+    clip: tool ? `${tool} is in front` : 'Watching your clipboard',
     drop: 'Files never leave this laptop',
     agents: 'No agents connected',
   }[state.tab];
-  // "Safely" only when what was copied scores as allowed.
-  const safe = state.done !== null && state.done.score <= 25;
-  const title = state.done !== null ? (safe ? 'Copied safely' : 'Copied') : state.paused ? 'Paused' : 'Protected';
-  const side = state.done !== null
-    ? safe ? `${state.done.hidden} hidden` : `risk ${state.done.score}`
-    : summary.exposure === null ? 'no pastes yet' : `exposure ${summary.exposure}`;
+  const pill = pillText(state, summary);
 
   return (
     <div
@@ -100,8 +109,8 @@ export function App({ api }: { api: HusshApi }) {
       {state.stage === 'pill' && !state.notice && (
         <button type="button" className="enter pill" aria-label="Open Hussh" onClick={() => dispatch({ type: 'expand' })}>
           <Owl mood={mood} size={30} />
-          <span className="title">{title}</span>
-          <span className={safe ? 'end side good' : 'end side'}>{side}</span>
+          <span className="title">{pill.title}</span>
+          <span className={pill.good ? 'end side good' : 'end side'}>{pill.side}</span>
         </button>
       )}
 
@@ -109,8 +118,12 @@ export function App({ api }: { api: HusshApi }) {
         <div className="enter banner">
           <Owl mood={mood} size={38} />
           <div className="column tight">
-            <span className="title">{caught ? nameOf(caught.type) : 'Sensitive text'} copied</span>
-            <span className="small">Review it before it goes to an AI tool</span>
+            <span className="title">{item ? nameOf(item.type) : 'Sensitive text'} {tool ? 'cleaned' : 'copied'}</span>
+            <span className="small">
+              {guard.held
+                ? `The original is held back from ${tool}`
+                : tool ? `Paste as usual: ${tool} gets the cleaned text` : 'Review it before it goes to an AI tool'}
+            </span>
           </div>
           <button type="button" className="primary press end" onClick={() => dispatch({ type: 'review' })}>Review</button>
         </div>
@@ -129,11 +142,14 @@ export function App({ api }: { api: HusshApi }) {
               ))}
             </div>
             <span className="small end">{note}</span>
-            {state.tab === 'clip' && (
+            {api.isDev && state.tab === 'clip' && guard.clip && (
               <button
-                type="button" className="secondary press chip"
-                onClick={() => dispatch({ type: 'destination', destination: state.destination === 'personal' ? 'company' : 'personal' })}
-              >Change</button>
+                type="button" className="secondary press chip" title="Development only: score as a company or a personal tool"
+                onClick={() => {
+                  void api.scoreAs(company ? 'personal' : 'company');
+                  setCompany(!company);
+                }}
+              >Dev: {company ? 'company' : 'as found'}</button>
             )}
             <button type="button" className="close press" aria-label="Close" onClick={() => dispatch({ type: 'collapse' })}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
@@ -143,7 +159,7 @@ export function App({ api }: { api: HusshApi }) {
           </div>
 
           {state.tab === 'home' && <Home summary={summary} />}
-          {state.tab === 'clip' && <Clipboard state={state} isDev={api.isDev} dispatch={dispatch} check={check} copy={copy} />}
+          {state.tab === 'clip' && <Clipboard key={guard.clip?.id} guard={guard} api={api} />}
           {state.tab === 'drop' && (
             <div className="enter dropzone">
               <strong>Drop a file before you upload it to AI</strong>

@@ -39,7 +39,7 @@ fingerprint(found[0]!, salt);                        // null: a codename is neve
 | `createMaskSession()` | state that keeps placeholders consistent |
 | `mask(text, findings, session?)` | `{ text, vault }` |
 | `rehydrate(text, vault)` | text with real values restored |
-| `score(findings, destination?, { whispers? })` | `{ score, band, reasons }` |
+| `score(findings, destination?, { whispers?, bands? })` | `{ score, band, reasons }` |
 | `fingerprint(finding, orgSalt)` | salted SHA-256 hex, or `null` unless the finding is a secret, hostname or structure name |
 | `buildCompanyList(terms, salt)` | `{ salt, hashes, bloom }`: a Bloom filter prefilter plus salted SHA-256 to confirm |
 | `hashTerm(term, salt)` | one term's salted SHA-256 |

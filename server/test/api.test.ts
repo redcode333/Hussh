@@ -32,7 +32,7 @@ describe(`auth (${dialect})`, () => {
 
   it('keeps admin routes closed to devices', async () => {
     const laptop = await server.device();
-    for (const url of ['/v1/cases', '/v1/stats', '/v1/trust', '/v1/audit/verify', '/v1/assets']) {
+    for (const url of ['/v1/cases', '/v1/stats', '/v1/audit/verify', '/v1/assets']) {
       expect((await server.app.inject({ url, headers: laptop.headers })).statusCode).toBe(401);
     }
   });

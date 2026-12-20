@@ -1,4 +1,9 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { sha256 } from '../crypto.ts';
+import { deviceSummary } from '../services/stats.ts';
+import { trustEntries } from '../services/trust-seed.ts';
+import { whispersProgress } from '../services/whispers.ts';
 import { requireAdmin, requireDevice, secretsMatch, COOKIE } from '../auth.ts';
 import type { Deps } from '../app.ts';
 import { HttpError, parse } from '../http.ts';
@@ -35,6 +40,26 @@ export function deviceRoutes(app: FastifyInstance, { ctx, config, sessions, limi
   app.get('/v1/notices', async (request) => ({
     notices: await noticesFor(ctx, (await requireDevice(ctx, request)).pseudonym),
   }));
+
+  app.get('/v1/me/summary', async (request) => {
+    const device = await requireDevice(ctx, request);
+    // The laptop says when its day started: the server does not know its time zone.
+    const { since } = parse(z.strictObject({ since: z.iso.datetime() }), request.query);
+    return {
+      ...(await deviceSummary(ctx, device.id, Date.parse(since))),
+      whispers: await whispersProgress(ctx, device.pseudonym),
+    };
+  });
+
+  app.get('/v1/trust', async (request, reply) => {
+    if (sessions.get(request.cookies[COOKIE]) !== undefined) requireAdmin(sessions, request);
+    else await requireDevice(ctx, request);
+    const entries = await trustEntries(ctx);
+    const etag = `"${sha256(JSON.stringify(entries)).slice(0, 32)}"`;
+    reply.header('etag', etag);
+    if (request.headers['if-none-match'] === etag) return reply.status(304).send();
+    return { entries };
+  });
 
   app.get('/v1/policy', async (request, reply) => {
     const admin = sessions.get(request.cookies[COOKIE]) !== undefined;

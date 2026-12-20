@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI (feat/island-ui). Next: step 4, clipboard guard.
+Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request). Next: step 5, drop zone.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -25,11 +25,11 @@ Island (desktop app), in development:
 npm run dev -w @hussh/island          # starts the app; the pill appears at the top of the primary screen
 npm run build -w @hussh/island
 npm start -w @hussh/island            # runs the built app
-npm run screenshots -w @hussh/island  # after a build: writes docs/screens/
+npm run demo -w @hussh/island    # Windows, after a build: drives the app for a minute, checks 12 steps, records docs/screens/
 ```
-- Open the pill, then the Clipboard tab. The "try it" box (development only) runs the real engine on pasted text; "Try as a copy" shows the caught state.
+- The clipboard is watched from start-up. `HUSSH_BLUR=0` turns real blur off and keeps the designed pill shape.
 - To connect a server: tray icon, Settings, server address (`http://127.0.0.1:8080` locally) and the `ENROLMENT_CODE`. http is accepted only for this computer.
-- The app keeps `hussh.db` in Electron's user data folder: counts and scores, the server address and the sealed device token. No text, no values.
+- The app keeps `hussh.db` in Electron's user data folder: counts and scores, the server address, the sealed device token, cached rules, events waiting to be sent (masked text and hashes) and originals (encrypted, 30 minutes).
 - The first run needs the Electron binary. If `npm run dev` says it is missing: `node node_modules/electron/install.js`.
 
 Server, SQLite:
@@ -45,6 +45,19 @@ Server and Postgres in Docker (set POSTGRES_PASSWORD too):
 docker compose --env-file server/.env up --build
 docker compose --env-file server/.env exec server node ../fixtures/seed.ts
 ```
+
+## Manual demo checklist (Windows)
+Uses the fake key and the local page in `fixtures/`. Nothing leaves the computer.
+
+1. `npm install`, `npm run build`, `npm start -w @hussh/island`.
+2. `node fixtures/fake-key.ts > $env:TEMP\hussh-demo.txt; notepad $env:TEMP\hussh-demo.txt`
+3. Open `fixtures/ai-page.html` in Edge or Chrome (tab title "ChatGPT - local demo page").
+4. In Notepad: Ctrl+A, Ctrl+C. The island shows "API key copied".
+5. Click into the browser tab. The island opens the Clipboard tab. Ctrl+V: the page shows `[KEY_1]`; the pill says "Pasted safely".
+6. Back in Notepad: Ctrl+V pastes the real (fake) key.
+7. In the page, type `Use [KEY_1] here`, select it, Ctrl+C. The pill says "Filled back 1 value". Ctrl+V in Notepad gives the key, not the placeholder.
+8. Copy the key again, go to the page, "Paste original with a reason", type a reason, "Allow original once". Ctrl+V gives the key; the next Ctrl+V gives `[KEY_1]`.
+9. Tray icon, "Pause for 15 min": the pill counts down and nothing is swapped.
 
 ## Server environment variables
 | Name | Needed | Meaning |
@@ -65,12 +78,29 @@ Errors are `{error, code}`.
 | Who | Endpoint |
 |---|---|
 | anyone | `GET /healthz`, `POST /v1/devices/register`, `POST /v1/admin/login` |
-| device (bearer) | `POST /v1/events`, `GET /v1/policy`, `GET /v1/notices` |
+| device (bearer) | `POST /v1/events`, `GET /v1/policy`, `GET /v1/trust`, `GET /v1/notices`, `GET /v1/me/summary?since=` |
 | admin (cookie, `x-csrf-token` on changes) | `GET /v1/admin/session`, `POST /v1/admin/logout`, `GET /v1/policy`, `PUT /v1/policy`, `GET/PUT /v1/trust`, `GET/PUT /v1/assets`, `GET /v1/cases`, `GET /v1/cases/:id`, `POST /v1/cases/:id/actions`, `GET /v1/stats?range=week\|month`, `GET /v1/audit/verify`, `GET /v1/audit/anchors` |
 
 Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ## Done
+
+### Step 4: clipboard guard — 2026-12-20
+- Branch: `feat/clipboard-guard`
+- PR: https://github.com/redcode333/Hussh/pull/11
+- Built:
+  - Clipboard watched every 300 ms; the cleaned text is on it while an AI tool is in front and the original (with HTML/RTF) everywhere else; fill-back of placeholders copied from an AI tool
+  - AI tools recognised by browser tab title, desktop process name, the trust registry, the policy's company tool, and AI-like words for unknown sites
+  - Buttons: paste cleaned, open in company AI, paste original with a reason (one paste or 60 s, `exception` event)
+  - Originals encrypted with `safeStorage` for 30 minutes; masked events queued in SQLite with retry; policy and trust cached with etags
+  - Server: `GET /v1/trust` for devices, `GET /v1/me/summary`, `companyTool` in the policy; engine `score()` takes the policy's bands
+  - Real blur (acrylic / vibrancy) detected at run time; fixed the list showing `[CONNECTION]` where the preview showed `[CONNECTION_1]`
+- Decisions:
+  - The guard is a pure state machine (`logic/guard/machine.ts`) with the Electron and OS calls outside it.
+  - Windows only: Ctrl+V and Shift+Insert are read with `GetAsyncKeyState` (via `koffi`), only while a copy is held, to know that a paste happened. "Paste cleaned" sends Ctrl+V to the tool.
+  - A copy filled back from an AI tool stays as placeholders while the tool is in front, and becomes the real values on leaving it, so they cannot be pasted straight back.
+  - An event says "cleaned" only when every hideable item was hidden; otherwise "allowed", so Whispers counts what went out.
+  - With real blur the window is the island: system corners instead of the pill, and no morph animation (Windows blurs the whole window and ignores its shape).
 
 ### Step 3: island UI — 2026-12-20
 - Branch: `feat/island-ui`
@@ -194,15 +224,24 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 - Digits written as words, or split by `/`, `_` or letters
 
 ## Known gaps / limits (island)
-- No clipboard watching, active-window detection, file cleaning or Agent Guard. The Drop zone and Agents tabs say so.
-- "Pause for 15 min" only changes the label: nothing is watched yet.
-- The try-it box exists only in unpackaged runs, so a packaged app would have no way to give it text. There is no packaging yet.
-- The tool is chosen by hand (personal or company). The server's trust registry is not used: there is no device endpoint for it. The server policy's bands are not used.
+- Tools are recognised by window title on Windows. A tab that does not name the tool is missed: an AI site that titles the tab after the conversation is probably not recognised while a conversation is open. Not checked against the real sites.
+- Pages with "chat", "AI", "GPT" or "assistant" in the title are treated as unknown AI tools, including ordinary chat apps in a browser.
+- Not recognised: AI inside editors (GitHub Copilot and the like) and command-line AI tools.
+- A paste within about 0.3 s of switching by mouse can get the original. Pressing Ctrl or Shift triggers an immediate check.
+- Right-click and menu pastes are not seen: no event, no Whispers count, no "Pasted safely", and an allowed original stays for the full 60 s.
+- Paste keys are not seen when the window in front runs as administrator.
+- Windows clipboard history and cloud clipboard keep their own copy of the original.
+- Only text, HTML and RTF are put back; other formats of the same copy are lost after a swap.
+- If the app is killed while the cleaned text is on the clipboard, it is not restored on restart.
+- Real blur changes the island's look (see Decisions above). macOS vibrancy is untested.
+- macOS and Linux are untested. macOS needs accessibility and screen recording permissions.
+- Events are only sent from a registered laptop; nothing is queued before that.
+- "Open in company AI" appears only when an admin has set `companyTool` in the policy; the seed does not.
 - No company word list is loaded, so codenames are not detected in the app.
-- Events that could not be sent are not retried.
-- The Home tab has no Whispers data: there is no device endpoint for it.
-- Not checked by hand: the tray menu, click-through with a real mouse, display changes, the OS reduced-motion setting, macOS and Linux.
-- Screenshots have a plain backdrop added by the screenshot script; the real window is transparent.
+- No file cleaning or Agent Guard. The Drop zone and Agents tabs say so.
+- No packaging. `get-windows` and `koffi` are native modules, which packaging will have to unpack.
+- `npm audit` reports `tar` (high), used by `get-windows` to unpack its prebuilt binary at install time.
+- Not checked by hand: the tray menu, pause from the tray, display changes, the reduced-motion setting.
 
 ## Known gaps / limits (server)
 - Fingerprints can be guessed by whoever controls the running server, or has a database copy plus the master key (accepted). Every enrolled laptop knows the salt.
@@ -213,7 +252,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 - One shared enrolment code and no way to revoke a device. "Identity" on investigation is the device name it registered.
 - The raw-data check is only as good as the engine: what the engine misses is stored.
 - Whispers does not re-check old events when an asset is added, and shared pieces never expire. Name patterns match only the masked preview.
-- Policy bands are served but the engine's `score()` still uses fixed bands.
+- The policy's `whispersThreshold` and `holdUnknownTools` are not editable anywhere but the API.
 - No database migrations, no TLS (put a proxy in front, which also changes what rate limits see), no `/judge`.
 - Trust registry entries are unverified: every term is "unknown".
 
@@ -229,6 +268,4 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
 
 ## Next
-Step 4 on `feat/clipboard-guard`: the clipboard watcher and active-window detection.
-- On a sensitive copy show the caught state; when an AI tool is in front, put the cleaned text on the clipboard and offer "Paste original with a reason" (event kind `exception`).
-- Respect the 15-minute pause.
+Step 5: the drop zone. Accept PDF, DOCX, XLSX, CSV and code, parse locally, write a `.hussh.` cleaned copy (`CLAUDE.md`, Island app).

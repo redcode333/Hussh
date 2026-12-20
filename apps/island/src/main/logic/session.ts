@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { detect } from '@hussh/engine';
-import type { CommitRequest, CommitResult, Notice } from '../../shared/types.ts';
-import { buildCommit, buildEvent } from './commit.ts';
-import { fetchNotices, fetchPolicy, register, sendEvent, serverUrl } from './server-client.ts';
+import type { Notice, Summary } from '../../shared/types.ts';
+import { fetchNotices, register, serverUrl } from './server-client.ts';
 import type { LocalStore } from './store.ts';
+import type { Connection, createSync } from './sync.ts';
+
+type Sync = ReturnType<typeof createSync>;
 
 export interface Vault {
   /** Encrypt and decrypt with the operating system's key store. */
@@ -15,23 +16,22 @@ export interface Vault {
 export interface SessionDeps {
   store: LocalStore;
   vault: Vault;
-  writeClipboard(text: string): void;
+  sync: Sync;
   host: string;
   user: string;
   now(): number;
 }
 
-const NAMES = { company: 'Company tool', personal: 'Personal tool' } as const;
-
-/** What the app does, with no Electron in it. */
-export function createSession({ store, vault, writeClipboard, host, user, now }: SessionDeps) {
-  const connection = (): { base: string; token: string } | null => {
+/** The server connection, the messages from security and today's numbers. */
+export function createSession({ store, vault, sync, host, user, now }: SessionDeps) {
+  const connection = (): Connection | null => {
     const base = store.get('serverUrl');
     const sealed = store.get('token');
     return base && sealed ? { base, token: vault.open(sealed) } : null;
   };
 
   return {
+    connection,
     settings: () => ({ serverUrl: store.get('serverUrl') ?? '', registered: Boolean(store.get('token')) }),
 
     async register(address: string, enrolmentCode: string): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -47,29 +47,11 @@ export function createSession({ store, vault, writeClipboard, host, user, now }:
         });
         store.set('serverUrl', base);
         store.set('token', vault.seal(token));
+        sync.reset();
         return { ok: true };
       } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : 'Could not reach the server' };
       }
-    },
-
-    /** Copies and records at once. `reported` settles later: null with no server, false if it failed. */
-    async commit({ text, hidden, destination }: CommitRequest): Promise<CommitResult & { reported: Promise<boolean | null> }> {
-      // Analyse again here: the renderer's copy of the findings is not trusted.
-      const findings = detect(text);
-      const commit = buildCommit(text, findings, new Set(hidden), destination);
-      writeClipboard(commit.text);
-      const ts = now();
-      store.add({ ts, destination: NAMES[destination], action: commit.action, score: commit.score });
-
-      const report = async (): Promise<boolean | null> => {
-        const server = connection();
-        if (!server) return null;
-        const { fingerprintSalt } = await fetchPolicy(server.base, server.token);
-        await sendEvent(server.base, server.token, buildEvent(commit, findings, destination, fingerprintSalt, new Date(ts).toISOString()));
-        return true;
-      };
-      return { hidden: commit.hidden, reported: report().catch(() => false) };
     },
 
     /** The oldest notice not yet dismissed. */
@@ -81,6 +63,12 @@ export function createSession({ store, vault, writeClipboard, host, user, now }:
     },
 
     dismiss: (id: string) => store.markSeen(id),
-    summary: () => store.summary(now()),
+    summary(): Summary {
+      const local = store.summary(now());
+      const server = store.get('token') ? sync.summary() : null;
+      if (!server) return { ...local, whispers: [], syncedAt: null, offline: false };
+      // The server's count of this device, with where it pasted as the laptop saw it.
+      return { ...server, destinations: local.destinations };
+    },
   };
 }

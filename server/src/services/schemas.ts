@@ -25,12 +25,17 @@ const bands = z.strictObject({ warn: z.number().int(), clean: z.number().int(), 
   .refine((b) => b.warn > 0 && b.warn < b.clean && b.clean < b.hold && b.hold <= 100, 'bands must rise');
 const threshold = z.number().gt(0).max(1);
 
+/** Where "Open in company AI" goes on a laptop. */
+const companyTool = z.strictObject({ name: short, url: z.url({ protocol: /^https$/ }).max(300) });
+
 export const policySchema = z.strictObject({
   bands,
   whispersThreshold: threshold,
   holdUnknownTools: z.boolean(),
+  companyTool: companyTool.optional(),
   teams: z.record(z.string().max(100), z.strictObject({
     bands: bands.optional(), whispersThreshold: threshold.optional(), holdUnknownTools: z.boolean().optional(),
+    companyTool: companyTool.optional(),
   })),
 });
 

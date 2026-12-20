@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Context } from './context.ts';
 import type { EventInput } from './schemas.ts';
 
@@ -9,14 +9,26 @@ const DAYS = { week: 7, month: 30 } as const;
  * event at its score and a cleaned, held or blocked one as 0. delta compares it
  * with the period before.
  */
+/** The average risk that reached AI tools: an allowed event at its score, any other as 0. */
+const exposure = (list: EventInput[]) =>
+  list.length ? Math.round(list.reduce((sum, e) => sum + (e.action === 'allowed' ? e.score : 0), 0) / list.length) : 0;
+
+/** One device's own events from `since`, for its Home tab. */
+export async function deviceSummary({ store: { db, t } }: Context, deviceId: string, since: number) {
+  const rows = await db.select().from(t.events).where(and(eq(t.events.type, 'event'), eq(t.events.deviceId, deviceId)));
+  const events = rows.map((r) => JSON.parse(r.payload) as EventInput).filter((e) => Date.parse(e.ts) >= since);
+  return {
+    exposure: events.length ? exposure(events) : null,
+    pastes: events.length,
+    cleaned: events.filter((e) => e.action === 'cleaned').length,
+  };
+}
+
 export async function stats({ store: { db, t } }: Context, range: keyof typeof DAYS, now = Date.now()) {
   const span = DAYS[range] * 86_400_000;
   const rows = await db.select().from(t.events).where(eq(t.events.type, 'event'));
   const events = rows.map((r) => JSON.parse(r.payload) as EventInput);
   const between = (from: number, to: number) => events.filter((e) => Date.parse(e.ts) > from && Date.parse(e.ts) <= to);
-  const exposure = (list: EventInput[]) =>
-    list.length ? Math.round(list.reduce((sum, e) => sum + (e.action === 'allowed' ? e.score : 0), 0) / list.length) : 0;
-
   const current = between(now - span, now);
   const previous = between(now - 2 * span, now - span);
   const count = (action: EventInput['action']) => current.filter((e) => e.action === action).length;

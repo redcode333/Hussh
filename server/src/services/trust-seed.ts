@@ -1,4 +1,5 @@
 import type { Store } from '../db/open.ts';
+import type { Context } from './context.ts';
 import type { TrustEntry } from './schemas.ts';
 
 const TOOLS: [string, string][] = [
@@ -7,6 +8,9 @@ const TOOLS: [string, string][] = [
   ['perplexity.ai', 'Perplexity'], ['chat.deepseek.com', 'DeepSeek'], ['chat.mistral.ai', 'Le Chat'],
   ['grok.com', 'Grok'], ['poe.com', 'Poe'], ['meta.ai', 'Meta AI'],
 ];
+
+export const trustEntries = async ({ store: { db, t } }: Context): Promise<TrustEntry[]> =>
+  (await db.select().from(t.trust).orderBy(t.trust.match)).map((r) => JSON.parse(r.entry) as TrustEntry);
 
 /**
  * Terms depend on the plan and change over time, and none were checked. So every

@@ -1,90 +1,86 @@
-import { mask } from '@hussh/engine';
-import { useState } from 'react';
-import { maskable } from '../../shared/findings.ts';
-import { riskColour, riskWords } from '../colours.ts';
-import { dotOf, nameOf, shortened } from '../labels.ts';
-import { riskFor, type Action, type State } from '../state.ts';
+import { useState, type FormEvent } from 'react';
+import type { HusshApi } from '../../shared/types.ts';
+import { BANDS } from '../colours.ts';
+import { dotOf, nameOf } from '../labels.ts';
+import type { State } from '../state.ts';
 
-interface Props {
-  state: State;
-  isDev: boolean;
-  dispatch(action: Action): void;
-  check(text: string, asCopy: boolean): void;
-  copy(): void;
-}
-
-export function Clipboard({ state, isDev, dispatch, check, copy }: Props) {
-  const [draft, setDraft] = useState('');
-  const { clip } = state;
+export function Clipboard({ guard, api }: { guard: State['guard']; api: HusshApi }) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
+  const { clip } = guard;
 
   if (!clip) {
     return (
       <div className="enter column">
-        <span className="empty">Nothing caught yet. Clipboard watching is not built yet.</span>
-        {isDev && (
-          <>
-            <textarea
-              className="tile try" aria-label="Try it" value={draft} spellCheck={false}
-              placeholder="Development only: paste text here to run the real engine on it."
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <div className="actions">
-              <button type="button" className="primary press" onClick={() => check(draft, false)}>Check</button>
-              <button type="button" className="secondary press" onClick={() => check(draft, true)}>Try as a copy</button>
-            </div>
-          </>
-        )}
+        <span className="empty">Nothing caught</span>
+        <span className="small">Copy something sensitive and it shows up here, cleaned, before it reaches an AI tool.</span>
       </div>
     );
   }
 
-  const items = maskable(clip.findings);
-  const risk = riskFor(state);
-  const preview = mask(clip.text, items.filter((_, i) => clip.hidden.has(i))).text;
-
-  const label =
-    clip.hidden.size === 0 ? 'Copy as is' : clip.hidden.size === items.length ? 'Copy cleaned' : `Copy with ${clip.hidden.size} hidden`;
+  const hidden = clip.items.filter((item) => item.hidden).length;
+  const verb = clip.tool ? 'Paste' : 'Copy';
+  const label = hidden === clip.items.length ? `${verb} cleaned` : hidden === 0 ? `${verb} as is` : `${verb} with ${hidden} hidden`;
+  const toggle = (index: number) =>
+    void api.setHidden(clip.items.flatMap((item, i) => (item.hidden !== (i === index) ? [i] : [])));
+  const allow = (event: FormEvent) => {
+    event.preventDefault();
+    void api.allowOriginal(reason);
+  };
+  const band = BANDS[clip.band];
 
   return (
     <>
       <div className="enter clip">
         <div className="list">
-          {items.length === 0 && <span className="empty">Nothing to hide in this text.</span>}
-          {items.map((item, i) => {
-            const on = clip.hidden.has(i);
-            const placeholder = mask(item.value, [{ ...item, start: 0, end: item.value.length }]).text.replace(/_\d+\]$/, ']');
-            return (
-              <div key={`${item.start}-${item.type}`} className="tile item">
-                <span className="dot" style={{ background: dotOf[item.severity] }} />
-                <div className="what">
-                  <span className="name">{nameOf(item.type)} <span className="muted">· {item.severity}</span></span>
-                  <code>{shortened(item.value)}{on ? `  →  ${placeholder}` : '  (will be sent)'}</code>
-                </div>
-                <button
-                  type="button" className="switch" aria-pressed={on} aria-label={`Hide ${nameOf(item.type)}`}
-                  onClick={() => dispatch({ type: 'toggle', index: i })}
-                ><span className="knob" /></button>
+          {clip.items.map((item, i) => (
+            <div key={i} className="tile item">
+              <span className="dot" style={{ background: dotOf[item.severity] }} />
+              <div className="what">
+                <span className="name">{nameOf(item.type)} <span className="muted">· {item.severity}</span></span>
+                <code>{item.shown}{item.hidden ? `  →  ${item.placeholder}` : '  (will be sent)'}</code>
               </div>
-            );
-          })}
+              <button type="button" className="switch" aria-pressed={item.hidden} aria-label={`Hide ${nameOf(item.type)}`} onClick={() => toggle(i)}>
+                <span className="knob" />
+              </button>
+            </div>
+          ))}
         </div>
         <div className="tile risk">
           <div className="risk-head">
             <div className="column tight">
               <span className="small">Risk if pasted now</span>
-              <span className="big num" style={{ color: riskColour(risk.score) }}>{risk.score}</span>
+              <span className="big num" style={{ color: band.colour }}>{clip.score}</span>
             </div>
-            <span className="small right">{riskWords(risk.score)}<br />was {risk.asCopied} as copied</span>
+            <span className="small right">{guard.held ? 'original held back' : band.words}<br />was {clip.asCopied} as copied</span>
           </div>
-          <div className="track"><div className="bar" style={{ width: `${risk.score}%`, backgroundColor: riskColour(risk.score) }} /></div>
-          <pre className="preview">{preview}</pre>
+          <div className="track"><div className="bar" style={{ width: `${clip.score}%`, backgroundColor: band.colour }} /></div>
+          <pre className="preview">{clip.preview}</pre>
         </div>
       </div>
-      <div className="enter actions">
-        <button type="button" className="primary press" onClick={copy}>{label}</button>
-        <button type="button" className="secondary press" onClick={() => dispatch({ type: 'clear' })}>Clear</button>
-        <span className="small end">Nothing happens until you click</span>
-      </div>
+      {asking ? (
+        <form className="enter actions" onSubmit={allow}>
+          <input
+            className="tile reason" aria-label="Reason" placeholder="Why must the original go? Security sees this."
+            value={reason} maxLength={400} autoFocus onChange={(e) => setReason(e.target.value)}
+          />
+          <button type="submit" className="primary press" disabled={!reason.trim()}>Allow original once</button>
+          <button type="button" className="secondary press" onClick={() => setAsking(false)}>Cancel</button>
+        </form>
+      ) : (
+        <div className="enter actions">
+          <button type="button" className="primary press" onClick={() => void api.paste()}>{label}</button>
+          {guard.companyTool && (
+            <button type="button" className="secondary press" title={guard.companyTool} onClick={() => void api.openCompanyTool()}>
+              Open in company AI
+            </button>
+          )}
+          {clip.tool && (
+            <button type="button" className="secondary press" onClick={() => setAsking(true)}>Paste original with a reason</button>
+          )}
+          <span className="small end">Nothing is sent until you paste</span>
+        </div>
+      )}
     </>
   );
 }

@@ -1,27 +1,40 @@
 import { join } from 'node:path';
-import { hostname, userInfo } from 'node:os';
-import { detect, warmUp } from '@hussh/engine';
+import { hostname, release, userInfo } from 'node:os';
+import { warmUp } from '@hussh/engine';
 import {
-  app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, safeStorage, screen, session, Tray,
+  app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, safeStorage, screen, session, shell, Tray,
   type IpcMainEvent, type IpcMainInvokeEvent,
 } from 'electron';
-import type { CommitRequest, Notice, Status } from '../shared/types.ts';
-import { isPaused, pauseFrom } from './logic/pause.ts';
+import type { Notice, Status } from '../shared/types.ts';
+import { createGuard } from './logic/guard/controller.ts';
+import { createClipVault, type Sealer } from './logic/guard/vault.ts';
+import { glassFor, type Glass } from './logic/glass.ts';
+import { createOutbox } from './logic/outbox.ts';
+import { pauseFrom } from './logic/pause.ts';
 import { createSession } from './logic/session.ts';
 import { openStore } from './logic/store.ts';
-import { planResize, topCentre, windowSize, type Size } from './logic/window.ts';
+import { createSync } from './logic/sync.ts';
+import { MARGIN, planResize, topCentre, windowSize, type Size } from './logic/window.ts';
+import { createClipboard } from './native/clipboard.ts';
+import { createForeground } from './native/foreground.ts';
+import { loadKeys } from './native/keys.ts';
 import { trayBitmap } from './tray-icon.ts';
 
-const POLL_MS = 30_000;
+const SERVER_MS = 30_000;
+const RULES_MS = 5 * 60_000;
+const FLUSH_MS = 5000;
+const CLIPBOARD_MS = 300;
+const KEYS_MS = 25;
 const MORPH_MS = 700;
 const isDev = !app.isPackaged;
 
 let island: BrowserWindow | null = null;
 let settingsWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
-let pausedUntil: number | null = null;
 let notice: Notice | null = null;
 let size: Size = windowSize({ width: 280, height: 48 });
+// Decided once the app is ready.
+let glass: Glass = 'none';
 let shrink: NodeJS.Timeout | undefined;
 
 const preload = join(import.meta.dirname, '../preload/index.cjs');
@@ -39,15 +52,30 @@ function load(window: BrowserWindow, hash = ''): void {
   else void window.loadFile(join(import.meta.dirname, '../renderer/index.html'), { hash });
 }
 
-const place = (): void => {
-  island?.setBounds(topCentre(screen.getPrimaryDisplay().workArea, size));
+/** With real blur the window is the island, so it sits where the island would. */
+const bounds = () => {
+  const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
+  const gap = glass === 'none' ? 0 : MARGIN.top;
+  return topCentre({ x, y: y + gap, width, height }, size);
+};
+const place = (): void => island?.setBounds(bounds());
+
+const GLASS_WINDOW = {
+  none: { transparent: true, hasShadow: false },
+  acrylic: { backgroundColor: '#00000000', backgroundMaterial: 'acrylic' as const, hasShadow: true },
+  vibrancy: { transparent: true, vibrancy: 'hud' as const, visualEffectState: 'active' as const, hasShadow: true },
 };
 
 function createIsland(): void {
   island = new BrowserWindow({
-    ...topCentre(screen.getPrimaryDisplay().workArea, size),
-    frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
-    fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, webPreferences,
+    ...bounds(),
+    ...GLASS_WINDOW[glass],
+    frame: false, resizable: false, movable: false, minimizable: false, maximizable: false,
+    fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, show: false,
+    webPreferences: {
+      ...webPreferences,
+      additionalArguments: [...webPreferences.additionalArguments, ...(glass === 'none' ? [] : ['--hussh-blur'])],
+    },
   });
   island.setAlwaysOnTop(true, 'screen-saver');
   island.setIgnoreMouseEvents(true, { forward: true });
@@ -67,10 +95,7 @@ function openSettings(): void {
   load(settingsWindow, 'settings');
 }
 
-const status = (): Status => ({ pausedUntil: isPaused(pausedUntil, Date.now()) ? pausedUntil : null, notice });
-const pushStatus = (): void => island?.webContents.send('status', status());
-
-function createTray(): void {
+function createTray(pause: () => void): void {
   tray = new Tray(nativeImage.createFromBitmap(trayBitmap(32), { width: 32, height: 32, scaleFactor: 2 }));
   tray.setToolTip('Hussh');
   const open = () => {
@@ -79,14 +104,7 @@ function createTray(): void {
   };
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open', click: open },
-    {
-      label: 'Pause for 15 min',
-      click: () => {
-        pausedUntil = pauseFrom(Date.now());
-        setTimeout(pushStatus, pausedUntil - Date.now() + 100);
-        pushStatus();
-      },
-    },
+    { label: 'Pause for 15 min', click: pause },
     { label: 'Settings', click: openSettings },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() },
@@ -107,30 +125,105 @@ function handle(channel: string, listener: (...args: never[]) => unknown): void 
 
 function start(): void {
   const store = openStore(join(app.getPath('userData'), 'hussh.db'));
-  const core = createSession({
+  const sealer: Sealer = {
+    available: () => safeStorage.isEncryptionAvailable(),
+    seal: (plain) => safeStorage.encryptString(plain).toString('base64'),
+    open: (sealed) => safeStorage.decryptString(Buffer.from(sealed, 'base64')),
+  };
+  const sync = createSync({ store, connection: () => core.connection(), now: Date.now });
+  const core = createSession({ store, vault: sealer, sync, host: hostname(), user: userInfo().username, now: Date.now });
+  const outbox = createOutbox(store, (event) => sync.send(event), Date.now);
+  const foreground = createForeground(process.pid);
+  const keys = loadKeys();
+
+  const status = (): Status => ({ ...guard.view(), notice });
+  const pushStatus = (): void => island?.webContents.send('status', status());
+
+  // Without a server nothing is queued: there is nowhere for it to go.
+  const flush = async (): Promise<void> => {
+    if (!core.connection() || outbox.size() === 0) return;
+    await outbox.flush();
+    await sync.refreshSummary();
+    pushStatus();
+  };
+  const guard = createGuard({
+    clipboard: createClipboard(),
+    foreground: () => foreground.read(),
     store,
-    vault: {
-      available: () => safeStorage.isEncryptionAvailable(),
-      seal: (plain) => safeStorage.encryptString(plain).toString('base64'),
-      open: (sealed) => safeStorage.decryptString(Buffer.from(sealed, 'base64')),
+    vault: createClipVault(store, sealer),
+    rules: () => ({ ...sync.policy(), trust: sync.trust() }),
+    report: (event) => {
+      if (!core.connection()) return;
+      outbox.add(event);
+      void flush();
     },
-    writeClipboard: (text) => clipboard.writeText(text),
-    host: hostname(),
-    user: userInfo().username,
+    detectsPaste: keys !== null,
     now: Date.now,
+    changed: pushStatus,
   });
 
   const poll = async (): Promise<void> => {
+    await sync.refreshSummary();
     try {
       notice = await core.nextNotice();
-      pushStatus();
     } catch {
       // The server is unreachable: keep what is shown and try again later.
     }
+    pushStatus();
+  };
+  const rules = (): void => void sync.refreshRules().catch(() => {});
+
+  // One look at a time: a slow one must not pile up others behind it.
+  let looking = false;
+  const look = async (): Promise<void> => {
+    if (looking) return;
+    looking = true;
+    try {
+      await guard.tick();
+    } catch (error) {
+      // Never the text itself: only what failed.
+      console.error('Clipboard check failed', error instanceof Error ? error.name : typeof error);
+    } finally {
+      looking = false;
+    }
   };
 
-  handle('analyze', (text: string) => ({ findings: detect(String(text)) }));
-  handle('commit', async (request: CommitRequest) => ({ hidden: (await core.commit(request)).hidden }));
+  let pasteWas = false;
+  let modifierWas = false;
+  const watchKeys = (): void => {
+    if (!keys || !guard.watchingPaste()) return;
+    // Ctrl goes down before V, which leaves time to swap right after a switch of window.
+    const modifier = keys.modifierDown();
+    if (modifier && !modifierWas) void look();
+    modifierWas = modifier;
+    const paste = keys.pasteDown();
+    if (paste && !pasteWas) void guard.paste();
+    pasteWas = paste;
+  };
+
+  handle('set-hidden', (hidden: number[]) => guard.setHidden(Array.isArray(hidden) ? hidden : []));
+  handle('paste', async () => {
+    const window = foreground.last();
+    if (!guard.view().clip?.tool) return guard.keepCleaned();
+    if (keys && window !== null && (await keys.activate(window))) {
+      keys.sendPaste();
+      return guard.paste();
+    }
+    return guard.ready();
+  });
+  handle('allow-original', async (reason: string) => {
+    await guard.allowOriginal(String(reason));
+    const window = foreground.last();
+    if (keys && window !== null) await keys.activate(window);
+  });
+  handle('open-company', () => {
+    const url = sync.policy().companyTool?.url;
+    if (url?.startsWith('https://')) void shell.openExternal(url);
+  });
+  handle('score-as', (account: unknown) => {
+    if (isDev) return guard.scoreAs(account === 'company' || account === 'personal' ? account : null);
+    return undefined;
+  });
   handle('summary', () => core.summary());
   handle('status', () => status());
   handle('dismiss-notice', (id: string) => {
@@ -141,7 +234,10 @@ function start(): void {
   handle('settings', () => core.settings());
   handle('register', async (url: string, code: string) => {
     const result = await core.register(String(url), String(code));
-    if (result.ok) void poll();
+    if (result.ok) {
+      rules();
+      void poll();
+    }
     return result;
   });
 
@@ -150,8 +246,9 @@ function start(): void {
   });
   ipcMain.on('resize', (event, width: number, height: number) => {
     if (!ours(event) || !Number.isFinite(width) || !Number.isFinite(height)) return;
-    const target = windowSize({ width: Math.min(width, 1200), height: Math.min(height, 800) });
-    const plan = planResize(size, target);
+    const target = windowSize({ width: Math.min(width, 1200), height: Math.min(height, 800) }, glass);
+    // A blurred window shows its whole area, so it cannot be larger than the island for a moment.
+    const plan = glass === 'none' ? planResize(size, target) : { now: target, later: null };
     clearTimeout(shrink);
     size = plan.now;
     place();
@@ -163,15 +260,41 @@ function start(): void {
     }
   });
 
+  glass = glassFor({
+    platform: process.platform,
+    release: release(),
+    reducedTransparency: nativeTheme.prefersReducedTransparency,
+    off: process.env['HUSSH_BLUR'] === '0',
+  });
+  size = windowSize({ width: 280, height: 48 }, glass);
   createIsland();
-  createTray();
+  createTray(() => void guard.pause(pauseFrom(Date.now())));
   for (const change of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
     screen.on(change as 'display-added', place);
   }
   // Warm the engine after the window is up, so the first real paste is fast.
-  setImmediate(() => warmUp());
+  setImmediate(() => {
+    warmUp();
+    void look();
+    setInterval(() => void look(), CLIPBOARD_MS);
+    setInterval(watchKeys, KEYS_MS);
+  });
+  rules();
   void poll();
-  setInterval(() => void poll(), POLL_MS);
+  setInterval(() => void poll(), SERVER_MS);
+  setInterval(rules, RULES_MS);
+  setInterval(() => void flush(), FLUSH_MS);
+
+  // Give the clipboard back before going.
+  let restored = false;
+  app.on('before-quit', (event) => {
+    if (restored) return;
+    event.preventDefault();
+    void guard.stop().finally(() => {
+      restored = true;
+      app.quit();
+    });
+  });
   app.on('will-quit', () => store.close());
 }
 

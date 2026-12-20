@@ -15,6 +15,6 @@ declare global {
 }
 
 const settings = window.location.hash === '#settings';
-document.body.className = settings ? 'settings-page' : 'island-page';
+document.body.className = settings ? 'settings-page' : window.hussh.blur ? 'island-page blur' : 'island-page';
 const root = document.getElementById('root');
 if (root) createRoot(root).render(settings ? <Settings api={window.hussh} /> : <App api={window.hussh} />);

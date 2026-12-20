@@ -63,3 +63,23 @@ export async function recordShares(ctx: Context, event: StoredEvent, seq: number
     });
   }
 }
+
+/** How much of each asset one person has shared with each tool, for their own laptop. */
+export async function whispersProgress({ store: { db, t } }: Context, pseudonym: string) {
+  const shares = await db.select().from(t.shares).where(eq(t.shares.pseudonym, pseudonym));
+  const assets = await db.select().from(t.assets).orderBy(t.assets.name);
+  const cases = (await db.select().from(t.cases).where(and(eq(t.cases.pseudonym, pseudonym), eq(t.cases.kind, 'whispers'))))
+    .filter((c) => c.status !== 'closed');
+
+  return assets.flatMap((asset) => {
+    const pieces = (JSON.parse(asset.pieces) as Piece[]).map((p) => p.name);
+    const mine = shares.filter((s) => s.asset === asset.name && pieces.includes(s.piece));
+    return [...new Set(mine.map((s) => s.destination))].sort().map((destination) => ({
+      asset: asset.name,
+      destination,
+      shared: mine.filter((s) => s.destination === destination).length,
+      total: pieces.length,
+      raised: cases.some((c) => c.destination === destination && (JSON.parse(c.asset) as string[]).includes(asset.name)),
+    }));
+  });
+}

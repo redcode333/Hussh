@@ -1,46 +1,47 @@
 // @vitest-environment jsdom
-import { detect } from '@hussh/engine';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/renderer/App.tsx';
 import { Settings } from '../src/renderer/Settings.tsx';
-import type { CommitRequest, HusshApi, Status, Summary } from '../src/shared/types.ts';
+import type { HusshApi, Status, Summary } from '../src/shared/types.ts';
+import { clip, status, summary } from './view.ts';
 
-const empty: Summary = { exposure: null, pastes: 0, cleaned: 0, destinations: [] };
-
-/** A stand-in for the preload bridge, which needs Electron. The engine behind it is real. */
-function bridge(summary: Summary = empty) {
-  const calls = { commits: [] as CommitRequest[], interactive: [] as boolean[], dismissed: [] as string[] };
-  let push: (status: Status) => void = () => {};
+/** A stand-in for the preload bridge, which needs Electron. */
+function bridge(today: Summary = summary()) {
+  const calls: unknown[][] = [];
+  const record = (name: string) => async (...args: unknown[]) => void calls.push([name, ...args]);
+  let listener: (status: Status) => void = () => {};
   const api: HusshApi = {
     isDev: true,
-    analyze: async (text) => ({ findings: detect(text) }),
-    commit: async (request) => {
-      calls.commits.push(request);
-      return { hidden: request.hidden.length };
-    },
-    summary: async () => summary,
-    status: async () => ({ pausedUntil: null, notice: null }),
-    onStatus: (listener) => {
-      push = listener;
+    blur: false,
+    setHidden: record('setHidden'),
+    paste: record('paste'),
+    allowOriginal: record('allowOriginal'),
+    openCompanyTool: record('openCompanyTool'),
+    scoreAs: record('scoreAs'),
+    summary: async () => today,
+    status: async () => status(),
+    onStatus: (l) => {
+      listener = l;
       return () => {};
     },
     onOpen: () => () => {},
-    dismissNotice: async (id) => void calls.dismissed.push(id),
+    dismissNotice: record('dismissNotice'),
     resize: () => {},
-    setInteractive: (v) => void calls.interactive.push(v),
+    setInteractive: (v) => void calls.push(['interactive', v]),
     settings: async () => ({ serverUrl: '', registered: false }),
     register: async () => ({ ok: true }),
   };
-  return { api, calls, push: (status: Status) => act(() => push(status)) };
+  return { api, calls, push: (over: Partial<Status>) => act(async () => {
+    // After the app has had its first answer, as in the real thing.
+    await Promise.resolve();
+    listener(status(over));
+  }) };
 }
 
-const open = () => fireEvent.click(screen.getByRole('button', { name: 'Open Hussh' }));
+const click = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+const open = () => click('Open Hussh');
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
-const tryIt = async (text: string, button: string) => {
-  fireEvent.change(screen.getByRole('textbox'), { target: { value: text } });
-  await act(async () => void fireEvent.click(screen.getByRole('button', { name: button })));
-};
 
 afterEach(() => {
   cleanup();
@@ -51,7 +52,7 @@ describe('island', () => {
   it('shows empty states, never made-up numbers', async () => {
     render(<App api={bridge().api} />);
     expect(await screen.findByText('no pastes yet')).toBeTruthy();
-    open();
+    await open();
     expect(screen.getByText('Nothing pasted yet')).toBeTruthy();
     tab('Drop zone');
     expect(screen.getByText(/not built yet/)).toBeTruthy();
@@ -59,69 +60,89 @@ describe('island', () => {
     expect(screen.getByText(/not built yet/)).toBeTruthy();
   });
 
-  it('shows real totals from the local store', async () => {
-    const summary = { exposure: 41, pastes: 3, cleaned: 1, destinations: [{ name: 'Personal tool', pastes: 3, risk: 41 }] };
-    render(<App api={bridge(summary).api} />);
+  it('shows today, Whispers progress and when the server was last reached', async () => {
+    const today = summary({
+      exposure: 41, pastes: 3, cleaned: 1, offline: true, syncedAt: new Date(2026, 11, 20, 14, 5).getTime(),
+      destinations: [{ name: 'ChatGPT', pastes: 3, risk: 41 }],
+      whispers: [{ asset: 'Demo payments', destination: 'chatgpt.com', shared: 2, total: 5, raised: false }],
+    });
+    render(<App api={bridge(today).api} />);
     expect(await screen.findByText('exposure 41')).toBeTruthy();
-    open();
+    await open();
     expect(screen.getByText('3 pastes · 1 cleaned')).toBeTruthy();
-    expect(screen.getByText('Personal tool · 3')).toBeTruthy();
+    expect(screen.getByText('ChatGPT · 3')).toBeTruthy();
+    expect(screen.getByText('Demo payments')).toBeTruthy();
+    expect(screen.getByText('2 of 5')).toBeTruthy();
+    expect(screen.getByText(/last synced/i).textContent).toContain('05');
   });
 
-  it('goes from a copy to caught, review, toggle and copy cleaned, and only then commits', async () => {
+  it('shows a caught copy and reviews it with the same placeholder in list and preview', async () => {
     const fake = bridge();
     render(<App api={fake.api} />);
-    open();
-    tab('Clipboard');
-    await tryIt('mail demo.user@example.test password=not-a-real-pass', 'Try as a copy');
+    await fake.push({ clip: clip(), surface: { seq: 1, kind: 'caught' } });
     expect(screen.getByText('Password or secret copied')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-    expect(screen.getByText('[EMAIL_1]', { exact: false, selector: 'pre' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Email address' }));
-    expect(fake.calls.commits).toEqual([]);
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Copy with 1 hidden' })));
-    expect(fake.calls.commits).toMatchObject([{ hidden: [1], destination: 'personal' }]);
-    // The email is still in it, which is worth a warning, not a "safely".
-    expect(screen.getByText('risk 50')).toBeTruthy();
+    await click('Review');
+    expect(screen.getByText(/→\s+\[SECRET_1\]/)).toBeTruthy();
+    expect(screen.getByText('password=[SECRET_1]', { selector: 'pre' })).toBeTruthy();
+    // No AI tool in front yet, so there is nowhere to paste and nothing to override.
+    expect(screen.getByRole('button', { name: 'Copy cleaned' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Paste original with a reason' })).toBeNull();
+    expect(fake.calls.filter(([n]) => n !== 'interactive')).toEqual([]);
+    await click('Hide Password or secret');
+    expect(fake.calls.at(-1)).toEqual(['setHidden', []]);
   });
 
-  it('says safe when everything was hidden', async () => {
-    render(<App api={bridge().api} />);
-    open();
-    tab('Clipboard');
-    await tryIt('mail demo.user@example.test', 'Check');
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Copy cleaned' })));
-    expect(screen.getByText('Copied safely')).toBeTruthy();
-    expect(screen.getByText('1 hidden')).toBeTruthy();
+  it('in an AI tool, pastes cleaned, opens the company tool, or asks why first', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await fake.push({ clip: clip({ tool: 'ChatGPT' }), companyTool: 'Company AI', surface: { seq: 1, kind: 'clipboard' } });
+    await click('Paste cleaned');
+    await click('Open in company AI');
+    await click('Paste original with a reason');
+    const confirm = screen.getByRole('button', { name: 'Allow original once' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'demo review' } });
+    await click('Allow original once');
+    expect(fake.calls.filter(([n]) => n !== 'interactive')).toEqual([['paste'], ['openCompanyTool'], ['allowOriginal', 'demo review']]);
   });
 
-  it('never says safe when a secret was left in, and the button says what it does', async () => {
-    render(<App api={bridge().api} />);
-    open();
-    tab('Clipboard');
-    await tryIt('password=not-a-real-pass', 'Check');
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Password or secret' }));
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Copy as is' })));
-    expect(screen.queryByText('Copied safely')).toBeNull();
-    expect(screen.getByText('Copied')).toBeTruthy();
-    expect(screen.getByText('risk 95')).toBeTruthy();
-    expect(document.querySelector('[data-mood="worried"]')).toBeTruthy();
+  it('says what just happened', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await fake.push({ flash: { seq: 1, kind: 'pasted', count: 2, score: 0 } });
+    expect(screen.getByText('Pasted safely')).toBeTruthy();
+    expect(screen.getByText('2 hidden')).toBeTruthy();
+    await fake.push({ flash: { seq: 2, kind: 'filled', count: 2, score: 0 } });
+    expect(screen.getByText('Filled back 2 values')).toBeTruthy();
+    await fake.push({ flash: { seq: 3, kind: 'ready', count: 1, score: 0 } });
+    expect(screen.getByText('press Ctrl+V')).toBeTruthy();
+    await fake.push({ flash: { seq: 4, kind: 'original', count: 0, score: 0 } });
+    expect(screen.getByText('Original for 60 s')).toBeTruthy();
+    await fake.push({ flash: { seq: 5, kind: 'pasted', count: 1, score: 95 } });
+    expect(screen.queryByText('Pasted safely')).toBeNull();
+  });
+
+  it('counts down a pause', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await fake.push({ pausedUntil: Date.now() + 14 * 60_000 - 500 });
+    expect(screen.getByText('Paused · 14 min')).toBeTruthy();
   });
 
   it('counts one paste in the singular', async () => {
-    render(<App api={bridge({ exposure: 0, pastes: 1, cleaned: 1, destinations: [] }).api} />);
+    render(<App api={bridge(summary({ exposure: 0, pastes: 1, cleaned: 1 })).api} />);
     await screen.findByText('exposure 0');
-    open();
+    await open();
     expect(screen.getByText('1 paste · 1 cleaned')).toBeTruthy();
   });
 
   it('shows a nudge from security and dismisses it on a click', async () => {
     const fake = bridge();
     render(<App api={fake.api} />);
-    fake.push({ pausedUntil: null, notice: { id: 'n1', message: 'Use the company tool.', createdAt: '' } });
+    await fake.push({ notice: { id: 'n1', message: 'Use the company tool.', createdAt: '' } });
     expect(screen.getByText('Use the company tool.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
-    expect(fake.calls.dismissed).toEqual(['n1']);
+    await click('Got it');
+    expect(fake.calls).toContainEqual(['dismissNotice', 'n1']);
   });
 
   it('takes clicks only while the pointer is over the island', () => {
@@ -130,7 +151,7 @@ describe('island', () => {
     const island = container.querySelector('.island') as HTMLElement;
     fireEvent.mouseEnter(island);
     fireEvent.mouseLeave(island);
-    expect(fake.calls.interactive).toEqual([true, false]);
+    expect(fake.calls).toEqual([['interactive', true], ['interactive', false]]);
   });
 });
 

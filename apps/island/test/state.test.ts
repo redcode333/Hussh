@@ -1,67 +1,64 @@
-import { detect } from '@hussh/engine';
 import { describe, expect, it } from 'vitest';
-import { dims, initialState, moodFor, reduce, riskFor, type Action, type State } from '../src/renderer/state.ts';
+import { dims, initialState, moodFor, reduce, type Action, type State } from '../src/renderer/state.ts';
+import type { Status } from '../src/shared/types.ts';
+import { clip, status } from './view.ts';
 
 const run = (...actions: Action[]): State => actions.reduce(reduce, initialState);
-const text = 'mail demo.user@example.test password=not-a-real-pass';
-const analyzed = (asCopy = false, t = text): Action => ({ type: 'analyzed', text: t, findings: detect(t), asCopy });
+const push = (over: Partial<Status>): Action => ({ type: 'status', status: status(over) });
+const caught = push({ clip: clip(), surface: { seq: 1, kind: 'caught' } });
+const flash = (kind: 'pasted' | 'filled', score = 0): Action => push({ clip: clip(), flash: { seq: 1, kind, count: 2, score } });
 
-describe('transitions and sizes', () => {
+describe('what the guard asks to show', () => {
   it('starts as the calm pill', () => {
     expect(dims(initialState)).toEqual({ width: 280, height: 48, radius: 24 });
     expect(moodFor(initialState)).toBe('calm');
   });
 
-  it.each([
-    ['home', 214, 'calm'], ['clip', 360, 'calm'], ['drop', 206, 'calm'], ['agents', 274, 'shush'],
-  ] as const)('opens %s at its height and mood', (tab, height, mood) => {
-    const state = run({ type: 'expand' }, { type: 'tab', tab });
-    expect(dims(state)).toEqual({ width: 780, height, radius: 34 });
-    expect(moodFor(state)).toBe(mood);
+  it('shows a sensitive copy as caught, with an alert owl', () => {
+    const state = run(caught);
+    expect([state.stage, moodFor(state), dims(state).width]).toEqual(['caught', 'alert', 470]);
   });
 
-  it('shows a sensitive copy as caught, then review opens the clipboard tab', () => {
-    const caught = run(analyzed(true));
-    expect([caught.stage, moodFor(caught), dims(caught).width]).toEqual(['caught', 'alert', 470]);
-    expect(reduce(caught, { type: 'review' })).toMatchObject({ stage: 'open', tab: 'clip' });
+  it('opens the clipboard tab for the AI tool, and closes it again on leaving', () => {
+    const open = run(caught, push({ clip: clip({ tool: 'ChatGPT' }), surface: { seq: 2, kind: 'clipboard' } }));
+    expect(open).toMatchObject({ stage: 'open', tab: 'clip' });
+    expect(reduce(open, push({ surface: { seq: 3, kind: 'leave' } })).stage).toBe('pill');
   });
 
-  it('ignores a copy with nothing to hide', () => {
-    expect(run(analyzed(true, 'hello there')).stage).toBe('pill');
+  it('does not close what the person opened', () => {
+    const state = run({ type: 'expand' }, push({ surface: { seq: 1, kind: 'leave' } }));
+    expect(state.stage).toBe('open');
   });
 
-  it('reverts the safe pill when told the 4 seconds are over', () => {
-    const done = run(analyzed(), { type: 'committed', hidden: 2, score: 0 });
-    expect([done.stage, moodFor(done), dims(done).width, done.clip]).toEqual(['pill', 'happy', 300, null]);
+  it('does not act twice on the same request', () => {
+    expect(run(caught, { type: 'collapse' }, caught).stage).toBe('pill');
+  });
+
+  it('is happy after a clean paste for a while, then calm', () => {
+    const done = run(caught, flash('pasted'));
+    expect([done.stage, moodFor(done), dims(done).width]).toEqual(['pill', 'happy', 300]);
     expect(moodFor(reduce(done, { type: 'revert' }))).toBe('calm');
   });
 
-  it('shows a notice on the pill and clears it', () => {
-    const notice = { id: '1', message: 'Use the company tool.', createdAt: '' };
-    const shown = run({ type: 'status', paused: false, notice });
+  it('is not happy about a paste that left a secret in', () => {
+    expect(moodFor(run(flash('pasted', 95)))).toBe('worried');
+  });
+
+  it('shushes while held, and worries about a Whispers case', () => {
+    expect(moodFor(run(push({ clip: clip({ tool: 'x' }), held: true })))).toBe('shush');
+    expect(moodFor(initialState, true)).toBe('worried');
+    expect(moodFor(run(caught), true)).toBe('alert');
+  });
+
+  it('shows a notice on the pill', () => {
+    const shown = run(push({ notice: { id: '1', message: 'Use the company tool.', createdAt: '' } }));
     expect([dims(shown).width, moodFor(shown)]).toEqual([470, 'alert']);
-    expect(dims(reduce(shown, { type: 'status', paused: false, notice: null })).width).toBe(280);
   });
 });
 
-describe('risk and owl mood', () => {
-  it.each([
-    [95, 'worried'], [80, 'worried'], [79, 'alert'], [51, 'alert'], [50, 'shush'], [26, 'shush'], [25, 'happy'],
-  ])('a clipboard score of %i makes the owl %s', (score, mood) => {
-    const state = { ...run(analyzed(), { type: 'expand' }, { type: 'tab', tab: 'clip' }) };
-    expect(moodFor(state, score)).toBe(mood);
-  });
-
-  it('hides everything by default and rises when an item is left visible', () => {
-    const hidden = run(analyzed());
-    expect(riskFor(hidden)).toMatchObject({ score: 0, asCopied: 95 });
-    const shown = reduce(hidden, { type: 'toggle', index: 1 });
-    expect(riskFor(shown).score).toBe(95);
-    expect(moodFor({ ...shown, stage: 'open', tab: 'clip' })).toBe('worried');
-  });
-
-  it('scores a company tool lower', () => {
-    const state = run(analyzed(false, 'mail demo.user@example.test'), { type: 'toggle', index: 0 }, { type: 'destination', destination: 'company' });
-    expect(riskFor(state).score).toBe(20);
+describe('the clipboard tab’s owl', () => {
+  it.each([['hold', 'worried'], ['clean', 'alert'], ['warn', 'shush'], ['allow', 'happy']] as const)('band %s: %s', (band, mood) => {
+    const state = run(push({ clip: clip({ band }) }), { type: 'expand' }, { type: 'tab', tab: 'clip' });
+    expect(moodFor(state)).toBe(mood);
   });
 });

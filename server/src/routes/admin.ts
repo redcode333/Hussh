@@ -8,6 +8,7 @@ import { readAnchors } from '../services/anchors.ts';
 import { actOnCase, caseDetail, listCases } from '../services/cases.ts';
 import { append, verify } from '../services/chain.ts';
 import { writePolicy } from '../services/policy.ts';
+import { trustEntries } from '../services/trust-seed.ts';
 import { actionSchema, assetSchema, policySchema, trustSchema } from '../services/schemas.ts';
 import { stats } from '../services/stats.ts';
 import { saveAsset } from '../services/whispers.ts';
@@ -52,9 +53,7 @@ export function adminRoutes(app: FastifyInstance, { ctx, config, sessions, limit
     change(request, 'policy', policySchema, async (policy) => ({ version: await writePolicy(ctx, policy), ...policy })),
   );
 
-  const trustList = async () =>
-    (await db.select().from(t.trust).orderBy(t.trust.match)).map((r) => JSON.parse(r.entry) as unknown);
-  app.get('/v1/trust', admin, async () => ({ entries: await trustList() }));
+  const trustList = () => trustEntries(ctx);
   app.put('/v1/trust', admin, async (request) =>
     change(request, 'trust', z.strictObject({ entries: z.array(trustSchema).max(500) }), async ({ entries }) => {
       // The list sent replaces the list stored.
