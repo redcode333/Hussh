@@ -455,6 +455,8 @@ export async function cleanFile(name: string, bytes: Uint8Array, options: Option
   const scan = scanner(options);
   const total: Total = { files: 0, bytes: 0, skipped: 0 };
   const out = await cleanOne(kind, bytes, scan, 1, total, options.progress);
+  // A name can give away as much as what is in the file.
+  const target = ENV.test(name) ? outName(name) : outName(safeName(name, scan));
   const placeholders = [...scan.used];
   const notes = [
     ...(AS_TEXT.includes(kind) ? ['Cleaned as text — layout not kept'] : []),
@@ -463,7 +465,7 @@ export async function cleanFile(name: string, bytes: Uint8Array, options: Option
   ];
   const report = scan.report(options.salt);
   return {
-    outName: outName(name),
+    outName: target,
     bytes: out,
     ...report,
     clean: Object.keys(report.counts).length === 0,

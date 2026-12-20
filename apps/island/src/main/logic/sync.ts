@@ -1,5 +1,5 @@
 /** What the laptop keeps from the server, so that it still works without it. */
-import type { Bands } from '@hussh/engine';
+import type { Bands, CompanyList } from '@hussh/engine';
 import type { JudgeLabel } from '../../shared/judge.ts';
 import type { CompanyTool, DeviceSummary } from '../../shared/types.ts';
 import type { TrustEntry } from './guard/destinations.ts';
@@ -12,6 +12,8 @@ export interface Policy {
   companyTool?: CompanyTool;
   /** Empty until a policy has arrived: then nothing can be fingerprinted. */
   fingerprintSalt: string;
+  /** The company's words as salted hashes; absent until an admin has added any. */
+  companyList?: CompanyList & { version: number };
 }
 
 export type Rules = Policy & { trust: TrustEntry[] };
@@ -30,6 +32,15 @@ export function createSync({ store, connection, now }: { store: LocalStore; conn
     return value ? (JSON.parse(value) as T) : null;
   };
 
+  // Asked for on every look at the clipboard, and the engine compiles a word list
+  // once per object: so the same text gives the same object.
+  let parsed: { raw: string; policy: Policy } | undefined;
+  function policy(): Policy {
+    const raw = store.get('policy') ?? '';
+    if (parsed?.raw !== raw) parsed = { raw, policy: { ...DEFAULTS, ...read<{ body: Policy }>('policy')?.body } };
+    return parsed.policy;
+  }
+
   async function refresh(key: 'policy' | 'trust', server: Connection): Promise<void> {
     const cached = read<{ etag: string; body: unknown }>(key);
     const fresh = await fetchCached(`${server.base}/v1/${key}`, server.token, cached?.etag);
@@ -43,7 +54,7 @@ export function createSync({ store, connection, now }: { store: LocalStore; conn
       await refresh('policy', server);
       await refresh('trust', server);
     },
-    policy: (): Policy => ({ ...DEFAULTS, ...read<{ body: Policy }>('policy')?.body }),
+    policy,
     trust: (): TrustEntry[] => read<{ body: { entries: TrustEntry[] } }>('trust')?.body.entries ?? [],
 
     async refreshSummary(): Promise<void> {

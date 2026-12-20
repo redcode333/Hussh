@@ -1,4 +1,4 @@
-import type { FindingType, Severity } from '../types.ts';
+import type { FindingType, Severity, TermCategory } from '../types.ts';
 
 /** A match inside one view, before offsets are mapped back to the input. */
 export interface Hit {
@@ -7,4 +7,5 @@ export interface Hit {
   start: number;
   end: number;
   canonical?: string;
+  category?: TermCategory;
 }

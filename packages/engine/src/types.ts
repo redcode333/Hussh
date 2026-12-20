@@ -10,6 +10,9 @@ export type FindingType =
 /** Where a finding was seen: the text itself, or a decoded form of part of it. */
 export type Source = 'plain' | 'url' | 'base64' | 'hex';
 
+/** What kind of company term something is. */
+export type TermCategory = 'customer' | 'project' | 'codename' | 'person';
+
 export interface Finding {
   type: FindingType;
   severity: Severity;
@@ -21,6 +24,8 @@ export interface Finding {
   /** The value after evasion tricks are undone. Raw too. Used by fingerprint(). */
   canonical: string;
   source: Source;
+  /** Only for company terms that were given one. */
+  category?: TermCategory;
 }
 
 const CONTEXT = new Set<FindingType>(['code-block', 'env-block', 'table-name', 'api-path', 'graphql-type', 'auth-logic']);

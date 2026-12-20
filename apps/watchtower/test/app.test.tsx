@@ -244,3 +244,37 @@ describe('LLM judge settings', () => {
     expect(form().queryByLabelText('API key')).toBeNull();
   });
 });
+
+describe('company words', () => {
+  const rows = () => screen.queryAllByRole('row').slice(1).map((r) => r.textContent);
+
+  it('adds typed terms with a category, shows the count, and removes one', async () => {
+    await signIn();
+    await go(/Company words/);
+    await screen.findByText('No company words yet.');
+    type('Terms, one per line', 'Northwind Labs\n\nProject Falcon, project\nAI');
+    type('Category for these', 'customer');
+    click('Add terms');
+    await screen.findByText(/2 terms\. Last updated/);
+    expect(screen.getByRole('status').textContent).toBe('Added 2. Not added (needs 3 letters or more, at most 3 words): AI');
+    expect(rows()).toEqual([expect.stringContaining('Northwind LabsCustomer'), expect.stringContaining('Project FalconProject')]);
+
+    click('Remove Northwind Labs');
+    await screen.findByText(/1 term\. Last updated/);
+  });
+
+  it('takes a CSV file, with or without a heading, and quoted names', async () => {
+    await signIn();
+    await go(/Company words/);
+    await screen.findByText('No company words yet.');
+    const csv = new File(['term,category\r\n"Bluebird, Demo",codename\r\nAsha Verma Demo,person\r\nNimbus,\r\n'], 'words.csv');
+    fireEvent.change(screen.getByLabelText('Add from a CSV file'), { target: { files: [csv] } });
+    await screen.findByText(/3 terms\./);
+    const words = (await web.server.admin('GET', '/v1/company-words')).json().terms;
+    expect(words).toEqual([
+      { term: 'Asha Verma Demo', category: 'person' },
+      { term: 'Bluebird, Demo', category: 'codename' },
+      { term: 'Nimbus', category: null },
+    ]);
+  });
+});

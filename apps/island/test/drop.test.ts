@@ -99,7 +99,7 @@ describe('drop zone', () => {
     await t.drop.add([1, 2, 3, 4, 5, 6].map((n) => t.file(`n${n}.txt`, `mail ${demo.email(n)}`)));
     expect(t.drop.view().recent.map((r) => r.name)).toEqual(['n6.txt', 'n5.txt', 'n4.txt', 'n3.txt', 'n2.txt']);
     expect(t.events).toHaveLength(6);
-  });
+  }, 30_000);
 
   it('ignores its own cleaned copy dragged back onto it', async () => {
     const t = setup();

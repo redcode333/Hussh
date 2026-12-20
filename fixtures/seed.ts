@@ -14,6 +14,7 @@ import { ingest, registerDevice } from '../server/src/services/events.ts';
 import { rawDataTypes } from '../server/src/services/guard.ts';
 import { assetSchema, eventSchema, trustSchema, type EventInput } from '../server/src/services/schemas.ts';
 import { saveAsset } from '../server/src/services/whispers.ts';
+import { createCompanyWords } from '../server/src/services/company.ts';
 
 const { app, ctx } = await buildApp(loadConfig(process.env));
 const { db, t } = ctx.store;
@@ -47,6 +48,13 @@ const assets = [
   ] },
 ];
 for (const asset of assets) await saveAsset(ctx, assetSchema.parse(asset));
+
+// Invented names, so that the island has company words to mask.
+await createCompanyWords(ctx, loadConfig(process.env).SERVER_MASTER_KEY).add([
+  { term: 'Northwind Labs', category: 'customer' },
+  { term: 'Project Falcon', category: 'project' },
+  { term: 'Bluebird', category: 'codename' },
+]);
 
 for (const [match, name, accountType, exposure] of [
   ['demo-assistant.example.test', 'DEMO company assistant', 'company', 0.4],

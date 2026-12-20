@@ -15,6 +15,17 @@ export interface JudgeSettings {
 }
 export type JudgeTest = { ok: true; model: string; ms: number } | { ok: false; error: string };
 
+export type TermCategory = 'customer' | 'project' | 'codename' | 'person';
+export interface WordInput {
+  term: string;
+  category: TermCategory | null;
+}
+export interface CompanyWords {
+  version: number;
+  updatedAt: string | null;
+  terms: WordInput[];
+}
+
 export type Status = 'open' | 'watching' | 'closed';
 export type Action = 'request-key-rotation' | 'nudge' | 'approve-cleaned' | 'mark-expected' | 'close' | 'reopen' | 'open-investigation';
 export type Range = 'week' | 'month';
@@ -189,6 +200,9 @@ export function createApi(fetcher: typeof fetch = (input, init) => fetch(input, 
     judge: () => get<JudgeSettings>('/v1/settings/judge'),
     saveJudge: (settings: JudgeInput) => call<JudgeSettings>('PUT', '/v1/settings/judge', settings),
     testJudge: () => call<JudgeTest>('POST', '/v1/settings/judge/test', {}),
+    words: () => get<CompanyWords>('/v1/company-words'),
+    addWords: (terms: WordInput[]) => call<{ added: number; skipped: string[] }>('POST', '/v1/company-words', { terms }),
+    removeWords: (terms: string[]) => call<{ removed: number }>('POST', '/v1/company-words/remove', { terms }),
     enrolment: async () => (await get<{ code: string }>('/v1/admin/enrolment')).code,
   };
 }

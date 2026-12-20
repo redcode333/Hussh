@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Band, Bands, FindingType, Vault } from '@hussh/engine';
+import type { Band, Bands, CompanyList, FindingType, Vault } from '@hussh/engine';
 import { RECENT, type DoneFile, type DropState, type DropView, type RecentFile } from '../../../shared/drop.ts';
 import { kindOf, LIMITS, typeOf, type SentFinding } from './clean.ts';
 import { Cancelled, type Scan, type ScanJob, type ScanResult } from './scanner.ts';
@@ -26,7 +26,7 @@ export interface DropDeps {
   placeholders(): Vault;
   /** Takes the file's placeholders into the vault. False if one was taken meanwhile. */
   reserve(map: Vault): Promise<boolean>;
-  rules(): { bands: Bands; fingerprintSalt: string };
+  rules(): { bands: Bands; fingerprintSalt: string; companyList?: CompanyList };
   report(event: FileEvent): void;
   /** A cleaned copy was written: counted apart from pastes. */
   cleanedOne(ts: number): void;
@@ -74,7 +74,8 @@ export function createDropZone(deps: DropDeps) {
   async function scanned(path: string, name: string, mine: number): Promise<ScanResult> {
     // The clipboard may take a number while the file is being read: then read it again.
     for (let attempt = 0; attempt < 3; attempt++) {
-      job = deps.scan({ path, vault: deps.placeholders(), salt: deps.rules().fingerprintSalt }, (progress) => {
+      const { fingerprintSalt: salt, companyList } = deps.rules();
+      job = deps.scan({ path, vault: deps.placeholders(), salt, companyList }, (progress) => {
         if (mine === turn) show({ phase: 'scanning', name, progress, waiting: queue.length });
       });
       const result = await job.result;

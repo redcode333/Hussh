@@ -5,7 +5,7 @@ import { Owl } from './ui.tsx';
 
 export const PAGES = [
   ['today', 'Today'], ['cases', 'Cases'], ['whispers', 'Whispers'], ['tools', 'AI tools'],
-  ['audit', 'Audit log'], ['policies', 'Policies'], ['settings', 'Settings'],
+  ['audit', 'Audit log'], ['policies', 'Policies'], ['words', 'Company words'], ['settings', 'Settings'],
 ] as const;
 export type Page = (typeof PAGES)[number][0];
 
@@ -28,7 +28,7 @@ export function Shell({ page, title, onSignOut, children }: { page: Page; title:
         </div>
         <span className="label">Watchtower</span>
         {PAGES.map(([id, name]) => (
-          <a key={id} href={`#/${id}`} aria-current={id === page ? 'page' : undefined}>
+          <a key={id} href={`#/${id}`} className={id === 'words' ? 'under' : undefined} aria-current={id === page ? 'page' : undefined}>
             {name}
             {id === 'cases' && open > 0 && <span className="chip chip-red">{open} open</span>}
           </a>
