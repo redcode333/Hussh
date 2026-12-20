@@ -1,0 +1,69 @@
+# @hussh/engine
+
+Finds sensitive data in text, masks it and scores the risk. Pure TypeScript: no network and no Node-only APIs, so it runs in the Electron renderer, the main process and the server. `tsconfig.json` sets `types: []`, so a Node API in `src/` fails typecheck.
+
+The package exports TypeScript source. Use it through a bundler (Vite, electron-vite) or Node 22.18+ type stripping.
+
+## Example
+
+```ts
+import { detect, mask, rehydrate, score, createMaskSession } from '@hussh/engine';
+
+const session = createMaskSession();          // one per conversation
+const findings = detect(pasted);
+const { text, vault } = mask(pasted, findings, session);
+// pasted: "mail demo.user@example.test"  ->  text: "mail [EMAIL_1]"
+rehydrate('Sent to [EMAIL_1].', vault);       // "Sent to demo.user@example.test."
+
+score(findings, { accountType: 'company', trainsOnInputs: false, retention: '30 days' });
+// { score: 20, band: 'allow', reasons: ['Contains 1 × email address', 'Company tool ...'] }
+```
+
+Company word list and Whispers:
+
+```ts
+import { detect, hashTerm, fingerprint } from '@hussh/engine';
+
+const salt = 'per-organisation-random-string';
+const hashes = [hashTerm('Project Nimbus', salt)];   // ship hashes, not words
+const found = detect('the project-nimbus launch', { companyList: { salt, hashes } });
+fingerprint(found[0]!, salt);                        // 64 hex characters
+```
+
+## API
+
+| Function | Returns |
+|---|---|
+| `normalize(text)` | `{ text, toOriginal(start, end), views }` |
+| `detect(text, { companyList? })` | `Finding[]` sorted by position |
+| `createMaskSession()` | state that keeps placeholders consistent |
+| `mask(text, findings, session?)` | `{ text, vault }` |
+| `rehydrate(text, vault)` | text with real values restored |
+| `score(findings, destination?, { whispers? })` | `{ score, band, reasons }` |
+| `fingerprint(finding, orgSalt)` | salted SHA-256 hex |
+| `hashTerm(term, salt)` | hash for the company word list |
+
+### Finding
+
+`{ type, severity, start, end, value, canonical, source }`
+
+- `value` is exactly `text.slice(start, end)`.
+- `canonical` is the value with evasion tricks undone (decoded, separators removed).
+- `source` is `plain`, `url`, `base64` or `hex`.
+- `value`, `canonical` and the vault are raw data. They must not leave the device.
+- `code-block` and `env-block` findings describe a region. `mask` leaves them readable and masks only what is inside.
+
+### Severity
+
+- **critical:** private keys, API keys and tokens, connection strings with a password, `password=` style assignments.
+- **high:** card, Aadhaar, PAN, random-looking tokens, 5 or more distinct emails or phones.
+- **medium:** one email or phone, IFSC, IP, internal host, company term, Stripe test key, placeholder password.
+- **low:** code and `.env` blocks.
+
+### Score
+
+`base` = worst item (95/75/50/20), plus 5 for each other item worth 75 or more, max 100. Multiply by exposure: company tool without training 0.4, consumer account with training off 0.7, anything else 1.0. Then take the higher of that and `whispers`. A critical credential never scores below 80. Bands: 0–25 allow, 26–50 warn, 51–79 clean, 80+ hold. Pass only the findings that would be visible; an empty list scores 0.
+
+The same value gets the same placeholder only if it is written the same way. `4111 1111…` and `41111111…` get two, so that `rehydrate` restores the exact text.
+
+Limits are listed in `../../hack.md`.

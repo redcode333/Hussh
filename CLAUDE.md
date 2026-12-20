@@ -97,7 +97,7 @@ Match `design/screens/watchtower.png`: range toggle, exposure barcode strip, exp
 
 ## Build order (stop and demo after each)
 1. `packages/engine` + tests
-2. Island UI with mock data (all states and motion)
+2. Island UI driven by the real engine, with sample inputs from fixtures/ (all states and motion)
 3. Clipboard guard wired to the engine
 4. Drop zone
 5. Server: events, audit chain, Whispers
