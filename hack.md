@@ -150,7 +150,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 
 ### Agent Guard — 2026-12-20
 - Branch: `feat/agent-guard`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/18
 - Built:
   - Island bridge on `127.0.0.1:47821` with a per-install token in `~/.hussh/agent.json`
   - Claude Code `PreToolUse` hook, plain Node; decision table for secret files, searches, shell and PowerShell commands, URLs
