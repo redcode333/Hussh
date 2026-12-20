@@ -11,6 +11,15 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,4 +29,33 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - name: All tests (server on SQLite)
+        run: npm test
+      - name: Server tests on Postgres
+        run: npx vitest run server
+        env:
+          TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Write a throwaway server/.env
+        run: |
+          {
+            echo "SERVER_MASTER_KEY=$(openssl rand -hex 32)"
+            echo "ADMIN_PASSWORD_HASH='$(openssl rand -hex 16 | node server/scripts/hash-password.ts 2>/dev/null | tr -d "'")'"
+            echo "ENROLMENT_CODE=$(openssl rand -hex 12)"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+          } > server/.env
+      - run: docker compose --env-file server/.env up -d --build --wait
+      - run: curl --fail --silent http://127.0.0.1:8080/healthz
+      - name: Seed the demo data
+        run: docker compose --env-file server/.env exec -T server node ../fixtures/seed.ts
+      - if: failure()
+        run: docker compose --env-file server/.env logs
