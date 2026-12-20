@@ -7,7 +7,19 @@ import type { State } from '../state.ts';
 export function Clipboard({ guard, api }: { guard: State['guard']; api: HusshApi }) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
-  const { clip } = guard;
+  const { clip, judged } = guard;
+
+  if (!clip && judged) {
+    return (
+      <div className="enter tile panel">
+        <strong>{judged.title}</strong>
+        <span className="small">
+          Pasted into {judged.tool} · risk <b className="num">{judged.score}</b>. The context judge found this, not a pattern,
+          so nothing was hidden. Your security team sees the label.
+        </span>
+      </div>
+    );
+  }
 
   if (!clip) {
     return (
@@ -55,6 +67,7 @@ export function Clipboard({ guard, api }: { guard: State['guard']; api: HusshApi
             <span className="small right">{guard.held ? 'original held back' : band.words}<br />was {clip.asCopied} as copied</span>
           </div>
           <div className="track"><div className="bar" style={{ width: `${clip.score}%`, backgroundColor: band.colour }} /></div>
+          {judged && <strong className="small">{judged.title}</strong>}
           <pre className="preview">{clip.preview}</pre>
         </div>
       </div>

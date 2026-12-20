@@ -74,6 +74,14 @@ export function titleOf(c: CaseView): string {
 
 export type Tone = 'red' | 'amber' | 'grey' | 'green';
 
+/** More exposure is bad news: amber, or red from 10 points up. */
+export const deltaTone = (delta: number): Tone => (delta >= 10 ? 'red' : delta > 0 ? 'amber' : delta < 0 ? 'green' : 'grey');
+
+const HEARD: Record<string, string> = {
+  acquisition: 'an acquisition', pricing: 'a pricing plan', roadmap: 'an unreleased roadmap', legal: 'a legal matter',
+  architecture: 'internal architecture', other: 'confidential business information',
+};
+
 export function chipOf(c: CaseView): { text: string; tone: Tone } {
   if (c.status === 'closed') return { text: c.expected ? 'Expected' : 'Closed', tone: 'green' };
   if (c.status === 'watching') return { text: 'Watching', tone: 'grey' };
@@ -123,7 +131,9 @@ export function describeItem(item: Pick<TimelineItem, 'type' | 'data'>): { text:
   const found = types(data).length ? `, ${list(types(data))}` : '';
   const outcome = data.kind === 'exception' ? 'sent with a reason' : (OUTCOMES[data.action ?? ''] ?? data.action);
   const tone = data.action === 'held' || data.action === 'blocked' ? 'red' : data.action === 'cleaned' ? 'green' : 'amber';
-  return { text: `${KINDS[data.kind ?? ''] ?? 'Event'} ${outcome}${found}`, tone };
+  const heard = (data.judge ?? []).map((j) => HEARD[typeof j === 'string' ? j : j.category]).filter(Boolean);
+  const judged = heard.length ? `, looks like ${heard.join(' and ')}` : '';
+  return { text: `${KINDS[data.kind ?? ''] ?? 'Event'} ${outcome}${found}${judged}`, tone };
 }
 
 const DAY = 86_400_000;

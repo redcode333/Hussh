@@ -1,7 +1,19 @@
 /** The server's admin API. The session is an httpOnly cookie; changes carry the CSRF token. */
-import type { Policy, TrustEntry } from '../../../server/src/services/schemas.ts';
+import type { JudgeInput, JudgeProvider, Policy, TrustEntry } from '../../../server/src/services/schemas.ts';
 
-export type { Policy, TrustEntry };
+export type { JudgeInput, JudgeProvider, Policy, TrustEntry };
+
+/** The key itself never comes back: only whether one is set, and its end. */
+export interface JudgeSettings {
+  provider: JudgeProvider;
+  model: string;
+  baseUrl: string;
+  enabled: boolean;
+  apiKey: 'set' | 'not set';
+  apiKeyLast4?: string;
+  defaults: Record<JudgeProvider, { model: string; baseUrl: string }>;
+}
+export type JudgeTest = { ok: true; model: string; ms: number } | { ok: false; error: string };
 
 export type Status = 'open' | 'watching' | 'closed';
 export type Action = 'request-key-rotation' | 'nudge' | 'approve-cleaned' | 'mark-expected' | 'close' | 'reopen' | 'open-investigation';
@@ -36,6 +48,8 @@ export interface LogData {
   findings?: (string | { type: string })[];
   reason?: string;
   maskedPreview?: string;
+  /** Categories the context judge named. */
+  judge?: (string | { category: string })[];
   note?: string;
   caseId?: string;
   changed?: string;
@@ -168,6 +182,9 @@ export function createApi(fetcher: typeof fetch = (input, init) => fetch(input, 
     verify: () => get<Verification>('/v1/audit/verify'),
     anchors: async () => (await get<{ anchors: (Anchor | null)[] }>('/v1/audit/anchors')).anchors,
     log: async () => (await get<{ events: LogRow[] }>('/v1/audit/events?limit=100')).events,
+    judge: () => get<JudgeSettings>('/v1/settings/judge'),
+    saveJudge: (settings: JudgeInput) => call<JudgeSettings>('PUT', '/v1/settings/judge', settings),
+    testJudge: () => call<JudgeTest>('POST', '/v1/settings/judge/test', {}),
     enrolment: async () => (await get<{ code: string }>('/v1/admin/enrolment')).code,
   };
 }

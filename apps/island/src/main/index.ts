@@ -157,6 +157,7 @@ function start(): void {
       outbox.add(event);
       void flush();
     },
+    judge: (text) => sync.judge(text),
     detectsPaste: keys !== null,
     now: Date.now,
     changed: pushStatus,

@@ -5,6 +5,22 @@ export const fingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 export const registerSchema = z.strictObject({ enrolmentCode: z.string().max(200), deviceName: short, osUserHash: fingerprintSchema, team: short.optional() });
 
+export const judgeCategory = z.enum(['acquisition', 'pricing', 'roadmap', 'legal', 'architecture', 'other']);
+const confidence = z.number().min(0).max(1);
+/** What a model must answer. */
+export const judgeReplySchema = z.object({
+  labels: z.array(z.object({ category: judgeCategory, confidence, reason: z.string().max(500) })).max(10),
+});
+export const judgeTextSchema = z.strictObject({ maskedText: z.string().min(1).max(200_000) });
+export const judgeSettingsSchema = z.strictObject({
+  provider: z.enum(['gemini', 'openai', 'anthropic', 'ollama']),
+  model: z.string().trim().regex(/^[\w.:/@-]{0,100}$/),
+  baseUrl: z.union([z.literal(''), z.url({ protocol: /^https?$/ }).max(300)]),
+  // Printable characters only: anything else would fail inside a header, with the value in the error.
+  apiKey: z.string().trim().max(500).regex(/^[\x21-\x7e]*$/).nullable().optional(),
+  enabled: z.boolean(),
+});
+
 export const eventSchema = z.strictObject({
   kind: z.enum(['paste', 'file', 'agent', 'exception']),
   destination: z.strictObject({ app: short, domain: z.string().max(200), accountType: z.enum(['company', 'consumer', 'personal', 'unknown']) }),
@@ -17,6 +33,8 @@ export const eventSchema = z.strictObject({
   band: z.enum(['allow', 'warn', 'clean', 'hold']),
   action: z.enum(['allowed', 'cleaned', 'held', 'blocked']),
   maskedPreview: z.string().max(500).optional(),
+  /** What the context judge made of it. Its reason is free text and is not kept. */
+  judge: z.array(z.strictObject({ category: judgeCategory, confidence })).max(10).optional(),
   reason: z.string().max(500).optional(),
   ts: z.iso.datetime(),
 });
@@ -69,6 +87,9 @@ export const actionSchema = z.strictObject({
   note: z.string().max(500).optional(),
 }).refine((a) => a.action !== 'open-investigation' || (a.note?.trim().length ?? 0) >= 5, { path: ['note'], message: 'say why the investigation is needed' });
 
+export type JudgeInput = z.infer<typeof judgeSettingsSchema>;
+export type JudgeProvider = JudgeInput['provider'];
+export type JudgeLabel = z.infer<typeof judgeReplySchema>['labels'][number];
 export type EventInput = z.infer<typeof eventSchema>;
 /** What is stored: the server adds the pseudonym bound to the sending device. */
 export type StoredEvent = EventInput & { pseudonymousUser: string };

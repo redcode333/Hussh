@@ -76,6 +76,26 @@ describe('island', () => {
     expect(screen.getByText(/last synced/i).textContent).toContain('05');
   });
 
+  it('says what the context judge heard, in the banner and in the Clipboard tab', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    const judged = { title: 'Looks like an acquisition', score: 60, tool: 'ChatGPT' };
+    await fake.push({ judged, surface: { seq: 1, kind: 'caught' } });
+    expect(screen.getByText('Looks like an acquisition')).toBeTruthy();
+    await click('Review');
+    expect(screen.getByText('Looks like an acquisition')).toBeTruthy();
+    expect(screen.getByText('60')).toBeTruthy();
+    expect(screen.getByText(/pasted into ChatGPT/i)).toBeTruthy();
+    expect(screen.queryByText('Nothing caught')).toBeNull();
+  });
+
+  it('adds the judge’s label to a caught copy', async () => {
+    const fake = bridge();
+    render(<App api={fake.api} />);
+    await fake.push({ clip: clip({ score: 60, band: 'clean', tool: 'ChatGPT' }), judged: { title: 'Looks like a legal matter', score: 60, tool: 'ChatGPT' }, surface: { seq: 1, kind: 'clipboard' } });
+    expect(screen.getByText('Looks like a legal matter')).toBeTruthy();
+  });
+
   it('shows a caught copy and reviews it with the same placeholder in list and preview', async () => {
     const fake = bridge();
     render(<App api={fake.api} />);

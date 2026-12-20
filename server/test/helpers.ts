@@ -12,10 +12,10 @@ const postgresUrl = process.env['TEST_DATABASE_URL'];
 export const dialect = postgresUrl ? 'postgres' : 'sqlite';
 export const PASSWORD = 'demo-admin-passphrase';
 export const ENROLMENT = 'demo-enrolment-code';
-const HIGH: Partial<Limits> = { global: 100_000, login: 100_000, register: 100_000, events: 100_000 };
+const HIGH: Partial<Limits> = { global: 100_000, login: 100_000, register: 100_000, events: 100_000, judge: 100_000 };
 
 /** A running app on an empty real database, plus helpers to call it. */
-export async function start(options: { limits?: Partial<Limits>; webDir?: string } = {}) {
+export async function start(options: { limits?: Partial<Limits>; webDir?: string; judge?: { timeoutMs?: number } } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'hussh-'));
   const schema = `t_${randomBytes(8).toString('hex')}`;
   const config: Config = {
@@ -30,7 +30,7 @@ export async function start(options: { limits?: Partial<Limits>; webDir?: string
     COOKIE_SECURE: 'false',
     WATCHTOWER_DIR: options.webDir ?? join(dir, 'no-web'),
   };
-  const { app, ctx } = await buildApp(config, { schema, limits: { ...HIGH, ...options.limits } });
+  const { app, ctx } = await buildApp(config, { schema, limits: { ...HIGH, ...options.limits }, judge: options.judge });
 
   const login = await app.inject({ method: 'POST', url: '/v1/admin/login', payload: { password: PASSWORD } });
   const cookie = String(login.headers['set-cookie']).split(';')[0] ?? '';

@@ -1,6 +1,6 @@
 import type { Range } from '../api.ts';
 import { useLoad } from '../hooks.ts';
-import { barcode, plural } from '../words.ts';
+import { barcode, deltaTone, plural } from '../words.ts';
 import { Loaded, Panel } from './ui.tsx';
 
 export function Exposure({ range }: { range: Range }) {
@@ -27,7 +27,7 @@ export function Exposure({ range }: { range: Range }) {
                   <small>/100</small>
                 </span>
                 <span className="muted">
-                  <span className={`chip chip-${stats.delta > 0 ? 'red' : 'green'}`}>
+                  <span className={`chip chip-${deltaTone(stats.delta)}`}>
                     {stats.delta > 0 ? '+' : ''}
                     {stats.delta}
                   </span>{' '}

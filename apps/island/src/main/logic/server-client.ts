@@ -1,3 +1,4 @@
+import type { JudgeLabel } from '../../shared/judge.ts';
 import type { DeviceSummary, Notice } from '../../shared/types.ts';
 
 /** HTTPS only, except for a server on this machine. Returns the base URL or null. */
@@ -21,8 +22,8 @@ export class ServerError extends Error {
   }
 }
 
-async function call<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(8000) });
+async function call<T>(url: string, init: RequestInit = {}, timeoutMs = 8000): Promise<T> {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   const body = (await response.json().catch(() => ({}))) as { error?: string };
   if (!response.ok) throw new ServerError(body.error ?? `The server answered ${response.status}`, response.status);
   return body as T;
@@ -54,6 +55,10 @@ export const fetchSummary = (base: string, token: string, since: string) =>
 
 export const fetchNotices = async (base: string, token: string): Promise<Notice[]> =>
   (await call<{ notices: Notice[] }>(`${base}/v1/notices`, auth(token))).notices;
+
+export const askJudge = (base: string, token: string, maskedText: string) =>
+  // The server gives the model 4 seconds, twice.
+  call<{ labels: JudgeLabel[] }>(`${base}/v1/judge`, json({ maskedText }, token), 10_000);
 
 export const sendEvent = (base: string, token: string, event: unknown) =>
   call<{ id: string }>(`${base}/v1/events`, json(event, token));

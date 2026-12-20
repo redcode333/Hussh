@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Judge } from '../components/Judge.tsx';
 import { Loaded, PageTitle, Panel } from '../components/ui.tsx';
 import { useLoad } from '../hooks.ts';
 
@@ -24,7 +25,11 @@ export function Settings() {
       </Panel>
       <Panel label="LLM judge">
         <h2>LLM judge</h2>
-        <p className="muted">Coming in the next step</p>
+        <p className="muted">
+          Optional. Looks for leaks no pattern can catch, such as a planned acquisition, in pastes longer than about 200
+          characters. Laptops send only masked text, to this server, which asks the provider below.
+        </p>
+        <Judge />
       </Panel>
     </>
   );

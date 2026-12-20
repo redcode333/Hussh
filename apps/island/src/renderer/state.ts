@@ -24,7 +24,7 @@ export type Action =
 
 export const initialState: State = {
   stage: 'pill', tab: 'home', notice: null, done: null, auto: false, seen: { flash: 0, surface: 0 },
-  guard: { pausedUntil: null, clip: null, held: false, companyTool: null },
+  guard: { pausedUntil: null, clip: null, held: false, companyTool: null, judged: null },
 };
 
 function received(state: State, { notice, flash, surface, ...guard }: Status): State {
@@ -41,7 +41,7 @@ function received(state: State, { notice, flash, surface, ...guard }: Status): S
     next = { ...next, seen: { ...next.seen, flash: flash.seq }, done: flash, stage: 'pill', auto: false };
   }
   // Nothing left to review.
-  if (!guard.clip && next.stage === 'caught') next = { ...next, stage: 'pill' };
+  if (!guard.clip && !guard.judged && next.stage === 'caught') next = { ...next, stage: 'pill' };
   return next;
 }
 

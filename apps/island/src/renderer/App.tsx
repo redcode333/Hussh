@@ -118,9 +118,13 @@ export function App({ api }: { api: HusshApi }) {
         <div className="enter banner">
           <Owl mood={mood} size={38} />
           <div className="column tight">
-            <span className="title">{item ? nameOf(item.type) : 'Sensitive text'} {tool ? 'cleaned' : 'copied'}</span>
+            <span className="title">
+              {guard.judged ? guard.judged.title : `${item ? nameOf(item.type) : 'Sensitive text'} ${tool ? 'cleaned' : 'copied'}`}
+            </span>
             <span className="small">
-              {guard.held
+              {guard.judged
+                ? `Pasted into ${guard.judged.tool}. Review what Hussh heard`
+                : guard.held
                 ? `The original is held back from ${tool}`
                 : tool ? `Paste as usual: ${tool} gets the cleaned text` : 'Review it before it goes to an AI tool'}
             </span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseView } from '../src/api.ts';
-import { barcode, chipOf, greeting, summaryLine, titleOf } from '../src/words.ts';
+import { barcode, chipOf, deltaTone, describeItem, greeting, summaryLine, titleOf } from '../src/words.ts';
 
 const stats = { exposure: 10, total: 50, allowed: 35, cleaned: 12, held: 2, blocked: 1, delta: -3 };
 const one: CaseView = {
@@ -53,5 +53,16 @@ describe('the words on the page', () => {
     expect(titleOf({ ...held, trigger: 'held', eventKind: 'agent', findingTypes: ['secret-assignment'] })).toBe('Coding agent stopped at a password or secret');
     expect(titleOf({ ...held, trigger: 'exception', findingTypes: ['email'] })).toBe('Original with email address sent with a reason');
     expect(chipOf({ ...held, status: 'closed', expected: true }).text).toBe('Expected');
+  });
+});
+
+describe('the exposure change', () => {
+  it('is amber or red when exposure went up, green when it went down', () => {
+    expect([deltaTone(4), deltaTone(10), deltaTone(-3), deltaTone(0)]).toEqual(['amber', 'red', 'green', 'grey']);
+  });
+
+  it('names what the judge heard', () => {
+    expect(describeItem({ type: 'event', data: { kind: 'paste', action: 'allowed', judge: ['acquisition'] } }).text)
+      .toBe('Paste sent, looks like an acquisition');
   });
 });
