@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hussh Watchtower</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E6E7EA}
+a{color:#1F7A66}a:hover{color:#165C4D}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #1F7A66;outline-offset:2px}
+.w-row{transition:background-color .18s ease}.w-row:hover{background-color:#F7F7F8}
+.w-seg{transition:background-color .2s ease,color .2s ease,box-shadow .2s ease}
+.w-press{transition:transform .12s ease,background-color .2s ease,color .2s ease}.w-press:active{transform:scale(.97)}
+.w-knob{transition:left .25s cubic-bezier(.32,.72,0,1)}.w-track{transition:background-color .25s ease}
+@keyframes wOpen{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.w-open{animation:wOpen .32s cubic-bezier(.32,.72,0,1) both}
+.w-tick{transition:background-color .35s ease}
+.w-chev{transition:transform .25s cubic-bezier(.32,.72,0,1)}
+@media (prefers-reduced-motion: reduce){.w-open{animation:none}.w-row,.w-seg,.w-press,.w-knob,.w-track,.w-tick,.w-chev{transition:none}}
+</style>
+</helmet>
+<div style="min-height: 1160px; background: #E6E7EA; padding: 20px; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; color: #17181A">
+<div style="background: #F5F5F6; border-radius: 28px; display: flex; flex-wrap: wrap; min-height: 1120px; overflow: hidden">
+
+  <nav aria-label="Watchtower" style="flex: 1 1 230px; max-width: 260px; box-sizing: border-box; padding: 22px 16px; display: flex; flex-direction: column; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 2px 8px 18px">
+      <dc-import name="Mascot" mood="calm" size="{{ 34 }}" hint-size="34px,34px"></dc-import>
+      <span style="font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Hussh</span>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; margin-bottom: 14px">
+      <span style="width: 30px; height: 30px; border-radius: 8px; background: #17181A; color: #FFFFFF; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">NP</span>
+      <div style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 500">Northwind Payments</span><span style="font-size: 12px; color: #6B6E74">412 laptops protected</span></div>
+    </div>
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #85888E; padding: 8px 10px 4px">WATCHTOWER</span>
+    <a href="#top" aria-current="page" style="display: flex; align-items: center; gap: 10px; background: #FFFFFF; border-radius: 12px; padding: 10px; font-size: 14px; font-weight: 500; color: #17181A; text-decoration: none">Today</a>
+    <a href="#cases" style="display: flex; align-items: center; justify-content: space-between; border-radius: 12px; padding: 10px; font-size: 14px; color: #3F4247; text-decoration: none">Cases <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #C2412D; background: #FBECE9; border-radius: 6px; padding: 2px 6px">3 OPEN</span></a>
+    <a href="#whispers" style="border-radius: 12px; padding: 10px; font-size: 14px; color: #3F4247; text-decoration: none">Whispers</a>
+    <a href="#tools" style="border-radius: 12px; padding: 10px; font-size: 14px; color: #3F4247; text-decoration: none">AI tools</a>
+    <a href="#top" style="border-radius: 12px; padding: 10px; font-size: 14px; color: #3F4247; text-decoration: none">Audit log</a>
+    <a href="#top" style="border-radius: 12px; padding: 10px; font-size: 14px; color: #3F4247; text-decoration: none">Policies</a>
+    <div style="margin-top: auto; background: #FFFFFF; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px">
+      <span style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #1F7A66"></span>Audit chain intact</span>
+      <span style="font-size: 12px; color: #6B6E74; line-height: 1.5">18,204 events verified. Only masked text and hashes reach this console.</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 14px 8px 0">
+      <span style="width: 32px; height: 32px; border-radius: 50%; background: #E4EFEC; color: #1F7A66; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">PS</span>
+      <div style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 500">Priya Shah</span><span style="font-size: 12px; color: #6B6E74">Security lead</span></div>
+    </div>
+  </nav>
+
+  <main id="top" style="flex: 999 1 640px; min-width: 0; background: #FFFFFF; border-radius: 24px; margin: 10px; box-sizing: border-box; padding: 26px 32px 32px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+      <span style="font-size: 13px; color: #6B6E74">Watchtower <span style="color: #B4B6BB">/</span> Today</span>
+      <span style="font-size: 13px; color: #6B6E74">Sun, Dec 20 · 11:58 AM IST</span>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 8px; max-width: 640px">
+        <h1 style="margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.025em">Good morning, Priya</h1>
+        <p style="margin: 0; font-size: 15px; color: #3F4247; line-height: 1.55">{{summary}}</p>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center">
+        <div role="group" aria-label="Time range" style="display: flex; background: #F1F1F3; border-radius: 12px; padding: 3px">
+          <button type="button" class="w-seg" onClick="{{setWeek}}" aria-pressed="{{weekOn}}" style="border: 0; border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 500; background: {{weekBg}}; color: {{weekFg}}; box-shadow: {{weekShadow}}">This week</button>
+          <button type="button" class="w-seg" onClick="{{setMonth}}" aria-pressed="{{monthOn}}" style="border: 0; border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 500; background: {{monthBg}}; color: {{monthFg}}; box-shadow: {{monthShadow}}">This month</button>
+        </div>
+        <button type="button" class="w-press" onClick="{{openFirst}}" style="border: 0; background: #17181A; color: #FFFFFF; font-size: 14px; font-weight: 500; padding: 11px 18px; border-radius: 12px">Review payment-engine</button>
+      </div>
+    </div>
+
+    <section aria-label="Exposure" style="border: 1px solid #E8E9EC; border-radius: 20px; padding: 22px 24px; display: flex; gap: 28px; flex-wrap: wrap">
+      <div style="flex: 0 0 210px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid #E8E9EC; padding-right: 24px">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #85888E">ORG EXPOSURE</span>
+        <span style="font-size: 56px; font-weight: 500; letter-spacing: -0.04em; line-height: 1">{{exposure}}<span style="font-size: 20px; color: #85888E; letter-spacing: 0">/100</span></span>
+        <span style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6B6E74"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #1F7A66; background: #E4EFEC; border-radius: 6px; padding: 2px 6px">{{delta}}</span>{{deltaNote}}</span>
+      </div>
+      <div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+          <div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #85888E">PASTES INTO AI</span><span style="font-size: 26px; font-weight: 500; letter-spacing: -0.02em">{{total}}</span></div>
+          <div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #85888E">CLEAN AS IS</span><span style="font-size: 26px; font-weight: 500; letter-spacing: -0.02em">{{allowed}}</span></div>
+          <div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #85888E">CLEANED BY HUSSH</span><span style="font-size: 26px; font-weight: 500; letter-spacing: -0.02em; color: #1F7A66">{{cleaned}}</span></div>
+          <div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #85888E">HELD FOR REVIEW</span><span style="font-size: 26px; font-weight: 500; letter-spacing: -0.02em; color: #C2412D">{{held}}</span></div>
+        </div>
+        <div role="img" aria-label="{{barLabel}}" style="display: flex; gap: 2px; height: 40px; align-items: stretch">
+          <sc-for list="{{ticks}}" as="t" hint-placeholder-count="120">
+            <span class="w-tick" style="flex: 1; border-radius: 1px; background-color: {{t.c}}"></span>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: #6B6E74">
+          <span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 3px; height: 12px; background: #2A2C30"></span>Clean as is</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 3px; height: 12px; background: #1F7A66"></span>Cleaned by Hussh</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 3px; height: 12px; background: #C2412D"></span>Held</span>
+          <span style="margin-left: auto">Each mark is about 20 pastes across 412 laptops</span>
+        </div>
+      </div>
+    </section>
+
+    <div style="display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start">
+      <section id="cases" aria-label="Cases" style="flex: 999 1 560px; min-width: 0; border: 1px solid #E8E9EC; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+          <div role="tablist" aria-label="Case status" style="display: flex; background: #F1F1F3; border-radius: 12px; padding: 3px">
+            <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+              <button type="button" role="tab" class="w-seg" aria-selected="{{tb.sel}}" onClick="{{tb.pick}}" style="border: 0; border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 500; background: {{tb.bg}}; color: {{tb.fg}}; box-shadow: {{tb.shadow}}">{{tb.label}} <span style="color: {{tb.countColor}}">{{tb.count}}</span></button>
+            </sc-for>
+          </div>
+          <span style="font-size: 13px; color: #6B6E74">Highest risk first</span>
+        </div>
+
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+          <div style="border: 1px solid {{r.border}}; border-radius: 16px; overflow: hidden">
+            <button type="button" class="w-row" onClick="{{r.toggle}}" aria-expanded="{{r.open}}" style="width: 100%; border: 0; background-color: #FFFFFF; text-align: left; display: flex; align-items: center; gap: 14px; padding: 14px 16px; color: #17181A">
+              <span aria-hidden="true" style="width: 38px; height: 38px; border-radius: 50%; border: 3px solid {{r.ring}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; box-sizing: border-box; flex: none">{{r.risk}}</span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 15px; font-weight: 500">{{r.title}}</span>
+                <span style="font-size: 13px; color: #6B6E74">{{r.sub}}</span>
+              </span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: {{r.chipFg}}; background: {{r.chipBg}}; border-radius: 6px; padding: 4px 8px; flex: none">{{r.chip}}</span>
+              <span style="font-size: 13px; color: #6B6E74; width: 64px; text-align: right; flex: none">{{r.when}}</span>
+              <svg class="w-chev" style="transform: {{r.chev}}; flex: none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#85888E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <sc-if value="{{r.isOpen}}" hint-placeholder-val="{{ false }}">
+              <div class="w-open" style="border-top: 1px solid #E8E9EC; padding: 16px; display: flex; gap: 18px; flex-wrap: wrap; background: #FFFFFF">
+                <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #85888E">WHAT HAPPENED</span>
+                  <sc-for list="{{r.events}}" as="e" hint-placeholder-count="3">
+                    <div style="display: flex; gap: 10px; font-size: 13px; line-height: 1.45">
+                      <span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: {{e.dot}}; margin-top: 6px; flex: none"></span>
+                      <span style="flex: 1">{{e.text}} <span style="color: #85888E">{{e.when}}</span></span>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="flex: 1 1 240px; min-width: 0; background: {{r.whyBg}}; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+                  <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: {{r.whyFg}}"><dc-import name="Mascot" mood="{{r.mood}}" size="{{ 28 }}" hint-size="28px,28px"></dc-import>Why this needs you</span>
+                  <span style="font-size: 13px; line-height: 1.55; color: #3F4247">{{r.why}}</span>
+                </div>
+                <div style="flex-basis: 100%; display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+                  <button type="button" class="w-press" onClick="{{r.primaryAct}}" disabled="{{r.primaryDone}}" style="border: 0; background: {{r.primaryBg}}; color: {{r.primaryFg}}; font-size: 13px; font-weight: 500; padding: 10px 16px; border-radius: 11px">{{r.primaryLabel}}</button>
+                  <button type="button" class="w-press" onClick="{{r.nudgeAct}}" disabled="{{r.nudgeDone}}" style="border: 1px solid #E2E3E6; background: {{r.nudgeBg}}; color: #17181A; font-size: 13px; padding: 9px 14px; border-radius: 11px">{{r.nudgeLabel}}</button>
+                  <button type="button" class="w-press" style="border: 0; background: transparent; color: #6B6E74; font-size: 13px; padding: 10px 8px">Export for audit</button>
+                  <span style="margin-left: auto; font-size: 12px; color: #85888E">{{r.who}}</span>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </section>
+
+      <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+        <section id="whispers" aria-label="Whispers" style="border: 1px solid #E8E9EC; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px; font-weight: 500">Whispers</span>
+            <span style="font-size: 13px; color: #6B6E74">Small pastes that add up to one system. One square per piece.</span>
+          </div>
+          <sc-for list="{{assets}}" as="a" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; justify-content: space-between; font-size: 13px"><span>{{a.name}}</span><span style="color: {{a.noteColor}}">{{a.note}}</span></div>
+              <div style="display: flex; gap: 4px">
+                <sc-for list="{{a.cells}}" as="c" hint-placeholder-count="5">
+                  <span style="width: 22px; height: 12px; border-radius: 3px; background: {{c.c}}"></span>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </section>
+
+        <section id="tools" aria-label="New AI tools" style="border: 1px solid #E8E9EC; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #3D6FD8">NEW AI TOOLS · FOUND OVERNIGHT</span>
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="width: 38px; height: 38px; border-radius: 10px; background: #FBECE9; color: #C2412D; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">?</span>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 500">pdf-ai-free.site</span><span style="font-size: 12px; color: #6B6E74">4 people · retention unknown</span></div>
+            <span style="font-size: 12px; color: #6B6E74">11 uploads</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="width: 38px; height: 38px; border-radius: 10px; background: #FBF3E4; color: #B7791F; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">41</span>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 500">quickslides.ai</span><span style="font-size: 12px; color: #6B6E74">2 people · trains on inputs</span></div>
+            <span style="font-size: 12px; color: #6B6E74">3 pastes</span>
+          </div>
+          <div style="border-top: 1px solid #E8E9EC; padding-top: 12px; display: flex; align-items: center; gap: 12px">
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 14px; font-weight: 500">Hold pastes to unknown AI tools</span>
+              <span style="font-size: 12px; color: #6B6E74">{{blockNote}}</span>
+            </div>
+            <button type="button" class="w-track" onClick="{{toggleBlock}}" aria-pressed="{{blockOn}}" aria-label="Hold pastes to unknown AI tools" style="width: 44px; height: 26px; border: 0; border-radius: 999px; background-color: {{blockTrack}}; position: relative; padding: 0; flex: none">
+              <span class="w-knob" aria-hidden="true" style="position: absolute; top: 3px; left: {{blockKnob}}; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF"></span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #85888E; flex-wrap: wrap; gap: 8px">
+      <span>Click a case to open it. Every action asks first and is written to the audit log.</span>
+      <span>Sample data</span>
+    </div>
+  </main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { range: 'week', tab: 'open', openId: 'pe', done: {}, block: false }; }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const s = this.state;
+    const ranges = {
+      week: { exposure: 23, delta: '−6', deltaNote: 'since Monday', total: 2418, allowed: 2097, cleaned: 312, held: 9 },
+      month: { exposure: 27, delta: '−11', deltaNote: 'since November', total: 10940, allowed: 9411, cleaned: 1488, held: 41 }
+    };
+    const R = ranges[s.range];
+    const fmt = (n) => n.toLocaleString('en-US');
+    const n = 120, ca = Math.round(n * R.allowed / R.total), cc = Math.round(n * R.cleaned / R.total), ch = Math.max(2, n - ca - cc);
+    const ticks = [];
+    for (let i = 0; i < n; i++) ticks.push({ c: i < n - ch - cc ? '#2A2C30' : i < n - ch ? '#1F7A66' : '#C2412D' });
+    const seg = (on) => ({ bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#17181A' : '#6B6E74', shadow: on ? '0 1px 2px rgba(23,24,26,0.08)' : 'none' });
+    const wk = seg(s.range === 'week'), mo = seg(s.range === 'month');
+    const busy = (id, key, label, doneLabel) => {
+      const st = s.done[id + key];
+      return { label: st === 'busy' ? label + '…' : st === 'ok' ? doneLabel : label, done: st === 'ok' || st === 'busy' };
+    };
+    const act = (id, key) => () => {
+      if (s.done[id + key]) return;
+      this.setState({ done: Object.assign({}, this.state.done, { [id + key]: 'busy' }) });
+      clearTimeout(this.t);
+      this.t = setTimeout(() => this.setState({ done: Object.assign({}, this.state.done, { [id + key]: 'ok' }) }), 900);
+    };
+    const cases = {
+      open: [
+        { id: 'pe', risk: 86, ring: '#C2412D', title: 'payment-engine is almost fully described', sub: 'E-104 · Engineering · personal ChatGPT', chip: 'AT RISK', chipFg: '#A33424', chipBg: '#FBECE9', when: 'today', mood: 'worried', whyBg: '#FBECE9', whyFg: '#A33424',
+          why: 'No single paste crossed the line, but four of the five pieces are now with a personal account that keeps chats. The last piece, error logs, would give a full map of how payments work.',
+          events: [{ dot: '#B7791F', text: 'Database schema pasted', when: 'Mon' }, { dot: '#B7791F', text: 'API endpoint list pasted', when: 'Tue' }, { dot: '#C2412D', text: 'Hostname sent, live API key cleaned', when: 'Thu' }, { dot: '#C2412D', text: 'Auth flow code held on the laptop', when: 'today' }],
+          primary: ['Rotate the caught key', 'Key rotated'], nudge: ['Send a friendly nudge', 'Nudge sent'], who: 'Name hidden until you open an investigation' },
+        { id: 'cl', risk: 72, ring: '#B7791F', title: 'Customer list sent to an unknown AI site', sub: 'E-221 · Sales · pdf-ai-free.site', chip: 'HELD', chipFg: '#8A5A12', chipBg: '#FBF3E4', when: '2h ago', mood: 'shush', whyBg: '#FBF3E4', whyFg: '#8A5A12',
+          why: 'Hussh held the upload and offered a cleaned copy. The person chose “ask security” instead. The site does not say whether it keeps files.',
+          events: [{ dot: '#C2412D', text: 'customers_q4.csv dropped, 1,240 emails and 212 PAN numbers', when: '10:04' }, { dot: '#B7791F', text: 'Cleaned copy offered', when: '10:04' }, { dot: '#3D6FD8', text: 'Exception requested: “vendor asked for it”', when: '10:06' }],
+          primary: ['Approve cleaned copy only', 'Cleaned copy approved'], nudge: ['Ask for the vendor name', 'Question sent'], who: 'Waiting on you for 2 hours' },
+        { id: 'en', risk: 64, ring: '#B7791F', title: 'Coding agent tried to read secrets', sub: 'E-087 · Platform · Claude Code', chip: 'BLOCKED', chipFg: '#3F4247', chipBg: '#F1F1F3', when: '11:43', mood: 'shush', whyBg: '#F1F1F3', whyFg: '#17181A',
+          why: 'The agent read .env and config/keys.json while fixing tests. Both reads were stopped and the agent finished without them. Worth moving these secrets out of the repo.',
+          events: [{ dot: '#1F7A66', text: 'Read src/routes.ts, allowed', when: '11:42' }, { dot: '#C2412D', text: 'Read .env, held (3 secrets)', when: '11:43' }, { dot: '#C2412D', text: 'Ran cat config/keys.json, held', when: '11:43' }],
+          primary: ['Open a ticket for Platform', 'Ticket opened'], nudge: ['Mark as expected', 'Marked expected'], who: 'Agent finished at 11:52' }
+      ],
+      watching: [
+        { id: 'rm', risk: 41, ring: '#C9CBD0', title: 'Roadmap 2027 shared in pieces', sub: '3 people · company Claude', chip: 'WATCHING', chipFg: '#3F4247', chipBg: '#F1F1F3', when: 'Wed', mood: 'calm', whyBg: '#F1F1F3', whyFg: '#17181A', why: 'All pastes went to the company tool, which does not train on inputs. Hussh keeps counting in case it moves to a personal account.', events: [{ dot: '#B7791F', text: '3 of 5 roadmap pieces seen', when: 'this week' }], primary: ['Close as fine', 'Closed'], nudge: ['Remind the team', 'Reminder sent'], who: 'Low risk' },
+        { id: 'hr', risk: 33, ring: '#C9CBD0', title: 'Payroll formulas in a personal account', sub: 'E-310 · Finance · personal Gemini', chip: 'WATCHING', chipFg: '#3F4247', chipBg: '#F1F1F3', when: 'Tue', mood: 'calm', whyBg: '#F1F1F3', whyFg: '#17181A', why: 'Salary figures were cleaned before sending. Only the formulas went out.', events: [{ dot: '#1F7A66', text: '42 salary values cleaned', when: 'Tue' }], primary: ['Close as fine', 'Closed'], nudge: ['Suggest company Gemini', 'Suggestion sent'], who: 'Low risk' }
+      ],
+      closed: [
+        { id: 'ok', risk: 12, ring: '#1F7A66', title: 'API key pasted into Copilot chat', sub: 'E-045 · Engineering', chip: 'RESOLVED', chipFg: '#165C4D', chipBg: '#E4EFEC', when: 'Dec 14', mood: 'happy', whyBg: '#E4EFEC', whyFg: '#165C4D', why: 'Cleaned automatically, key rotated the same day.', events: [{ dot: '#1F7A66', text: 'Key rotated by Platform', when: 'Dec 14' }], primary: ['Reopen', 'Reopened'], nudge: ['View audit entry', 'Opened'], who: 'Closed by Priya' }
+      ]
+    };
+    const list = cases[s.tab];
+    const rows = list.map((c) => {
+      const isOpen = s.openId === c.id;
+      const p = busy(c.id, 'p', c.primary[0], c.primary[1]);
+      const nd = busy(c.id, 'n', c.nudge[0], c.nudge[1]);
+      return Object.assign({}, c, {
+        isOpen, open: isOpen ? 'true' : 'false', chev: isOpen ? 'rotate(180deg)' : 'none', border: isOpen ? '#D5D7DB' : '#E8E9EC',
+        toggle: () => this.setState({ openId: isOpen ? null : c.id }),
+        primaryLabel: p.label, primaryDone: p.done, primaryAct: act(c.id, 'p'),
+        primaryBg: s.done[c.id + 'p'] === 'ok' ? '#E4EFEC' : '#17181A', primaryFg: s.done[c.id + 'p'] === 'ok' ? '#165C4D' : '#FFFFFF',
+        nudgeLabel: nd.label, nudgeDone: nd.done, nudgeAct: act(c.id, 'n'), nudgeBg: s.done[c.id + 'n'] === 'ok' ? '#F1F1F3' : '#FFFFFF'
+      });
+    });
+    const tabs = [['open', 'Open'], ['watching', 'Watching'], ['closed', 'Closed']].map(([k, label]) => {
+      const sg = seg(s.tab === k);
+      return { label, count: cases[k].length, sel: s.tab === k ? 'true' : 'false', bg: sg.bg, fg: sg.fg, shadow: sg.shadow, countColor: k === 'open' ? '#C2412D' : '#85888E', pick: () => this.setState({ tab: k, openId: cases[k][0].id }) };
+    });
+    const mk = (shared, total, warn) => Array.from({ length: total }, (_, i) => ({ c: i < shared ? (warn ? '#C2412D' : '#B7791F') : '#ECEDEF' }));
+    const assets = [
+      { name: 'payment-engine', note: '4 of 5 · personal ChatGPT', noteColor: '#C2412D', cells: mk(4, 5, true) },
+      { name: 'roadmap-2027', note: '3 of 5 · company Claude', noteColor: '#8A5A12', cells: mk(3, 5, false) },
+      { name: 'customer-db', note: '2 of 6', noteColor: '#6B6E74', cells: mk(2, 6, false) },
+      { name: 'hr-payroll', note: '1 of 4', noteColor: '#6B6E74', cells: mk(1, 4, false) }
+    ];
+    return {
+      summary: s.range === 'week' ? '312 pastes were cleaned this week and nobody had to stop working. 3 cases need you, one of them close to a full leak.' : '1,488 pastes were cleaned this month. Exposure is down 11 points since November.',
+      setWeek: () => this.setState({ range: 'week' }), setMonth: () => this.setState({ range: 'month' }),
+      weekOn: s.range === 'week' ? 'true' : 'false', monthOn: s.range === 'month' ? 'true' : 'false',
+      weekBg: wk.bg, weekFg: wk.fg, weekShadow: wk.shadow, monthBg: mo.bg, monthFg: mo.fg, monthShadow: mo.shadow,
+      openFirst: () => this.setState({ tab: 'open', openId: 'pe' }),
+      exposure: R.exposure, delta: R.delta, deltaNote: R.deltaNote, total: fmt(R.total), allowed: fmt(R.allowed), cleaned: fmt(R.cleaned), held: fmt(R.held),
+      ticks, barLabel: fmt(R.allowed) + ' clean, ' + fmt(R.cleaned) + ' cleaned, ' + fmt(R.held) + ' held',
+      tabs, rows, assets,
+      toggleBlock: () => this.setState({ block: !s.block }), blockOn: s.block ? 'true' : 'false',
+      blockTrack: s.block ? '#1F7A66' : '#D5D7DB', blockKnob: s.block ? '21px' : '3px',
+      blockNote: s.block ? 'On. People see a cleaned-copy option first.' : 'Off. Unknown tools only get a warning.'
+    };
+  }
+}
+</script>
+</body>
+</html>

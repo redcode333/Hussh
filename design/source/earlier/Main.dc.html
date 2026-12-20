@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hussh clipboard guard flow</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2E8C77}a:hover{color:#1F6656}
+button{font-family:inherit;cursor:pointer}
+@keyframes hIn{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.h-in{animation:hIn .42s cubic-bezier(.32,.72,0,1) .14s both}
+.h-island{transition:width .55s cubic-bezier(.32,.72,0,1),height .55s cubic-bezier(.32,.72,0,1),border-radius .55s cubic-bezier(.32,.72,0,1)}
+.h-knob{transition:left .28s cubic-bezier(.32,.72,0,1)}
+.h-track{transition:background-color .28s ease}
+.h-bar{transition:width .5s cubic-bezier(.32,.72,0,1),background-color .3s ease}
+.h-btn{transition:transform .15s ease,background-color .2s ease}.h-btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion: reduce){.h-in{animation:none}.h-island,.h-knob,.h-track,.h-bar,.h-btn{transition:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; font-family: Inter, system-ui, sans-serif; background: #FFFFFF">
+  <div style="position: absolute; left: 0; top: 0; width: 1440px; height: 780px">
+    <dc-import name="Sky" hint-size="1440px,780px"></dc-import>
+  </div>
+
+  <div class="h-island" style="position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: {{iw}}; height: {{ih}}; border-radius: {{ir}}; background: #0A0A0B; border: 1px solid rgba(255,255,255,0.08); overflow: hidden; color: #F5F5F7; box-sizing: border-box">
+
+    <sc-if value="{{isIdle}}" hint-placeholder-val="{{ true }}">
+      <button type="button" class="h-in" onClick="{{toCaught}}" style="width: 100%; height: 100%; border: 0; background: transparent; color: inherit; display: flex; align-items: center; gap: 10px; padding: 0 18px 0 12px; box-sizing: border-box">
+        <dc-import name="Mascot" mood="calm" size="{{ 28 }}" hint-size="28px,28px"></dc-import>
+        <span style="font-size: 14px; font-weight: 500">Protected</span>
+        <span style="margin-left: auto; font-size: 13px; color: #A1A1A6">exposure 23</span>
+      </button>
+    </sc-if>
+
+    <sc-if value="{{isCaught}}" hint-placeholder-val="{{ false }}">
+      <div class="h-in" style="height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px; box-sizing: border-box">
+        <dc-import name="Mascot" mood="alert" size="{{ 32 }}" hint-size="32px,32px"></dc-import>
+        <div style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+          <span style="font-size: 14px; font-weight: 500">API key copied</span>
+          <span style="font-size: 12px; color: #A1A1A6">Held before it reached chatgpt.com</span>
+        </div>
+        <button type="button" class="h-btn" onClick="{{toOpen}}" style="margin-left: auto; border: 0; background: #F0A43A; color: #2B1A02; font-size: 13px; font-weight: 600; padding: 9px 16px; border-radius: 999px">Review</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="h-in" style="padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <dc-import name="Mascot" mood="shush" size="{{ 44 }}" hint-size="44px,44px"></dc-import>
+          <div style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0">
+            <h1 style="margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em">Shh. Three things here AI shouldn’t see.</h1>
+            <span style="font-size: 13px; color: #A1A1A6">Pasting into chatgpt.com · personal account · trust 48</span>
+          </div>
+          <span style="font-size: 12px; color: #8A8A90">checked on this laptop in 18 ms</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <sc-for list="{{items}}" as="item" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; gap: 12px; background: #161618; border: 1px solid rgba(255,255,255,0.06); border-radius: 18px; padding: 12px 12px 12px 14px">
+                <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: {{item.levelColor}}; flex: none"></span>
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+                  <span style="font-size: 14px; font-weight: 500">{{item.label}} <span style="font-weight: 400; color: #A1A1A6">· {{item.level}}</span></span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A1A1A6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{item.shown}}</span>
+                </div>
+                <button type="button" class="h-track" onClick="{{item.toggle}}" aria-pressed="{{item.on}}" aria-label="{{item.aria}}" style="width: 44px; height: 26px; border-radius: 999px; border: 0; background-color: {{item.trackColor}}; position: relative; flex: none; padding: 0">
+                  <span class="h-knob" aria-hidden="true" style="position: absolute; top: 3px; left: {{item.knobLeft}}; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF"></span>
+                </button>
+              </div>
+            </sc-for>
+            <span style="font-size: 12px; color: #8A8A90; padding: 2px 4px">Switched on = hidden from the AI. Real values come back in the reply.</span>
+          </div>
+
+          <div style="background: #161618; border: 1px solid rgba(255,255,255,0.06); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; align-items: flex-end; justify-content: space-between">
+              <div style="display: flex; flex-direction: column; gap: 4px">
+                <span style="font-size: 12px; color: #A1A1A6">Risk if pasted now</span>
+                <span style="font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; color: {{scoreColor}}">{{score}}</span>
+              </div>
+              <span style="font-size: 12px; color: #A1A1A6; text-align: right; line-height: 1.5">{{band}}<br>was 91 as copied</span>
+            </div>
+            <div aria-hidden="true" style="height: 6px; border-radius: 999px; background: #26262A; overflow: hidden">
+              <div class="h-bar" style="height: 6px; width: {{scoreWidth}}; background-color: {{scoreColor}}; border-radius: 999px"></div>
+            </div>
+            <span style="font-size: 12px; color: #A1A1A6; margin-top: 2px">What chatgpt.com will receive</span>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.65; color: #D6D6DB; background: #0A0A0B; border-radius: 12px; padding: 12px; white-space: pre-wrap">{{preview}}</div>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 8px">
+          <button type="button" class="h-btn" onClick="{{toDone}}" style="border: 0; background: #5ED1B0; color: #04231A; font-size: 14px; font-weight: 600; padding: 12px 20px; border-radius: 999px">Paste cleaned</button>
+          <button type="button" class="h-btn" style="border: 0; background: #1E1E21; color: #F5F5F7; font-size: 14px; padding: 12px 18px; border-radius: 999px">Open in company Claude</button>
+          <button type="button" class="h-btn" style="border: 0; background: transparent; color: #A1A1A6; font-size: 14px; padding: 12px 10px">Paste original with a reason</button>
+          <span style="margin-left: auto; font-size: 12px; color: #8A8A90">Nothing happens until you click</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+      <button type="button" class="h-in" onClick="{{toIdle}}" style="width: 100%; height: 100%; border: 0; background: transparent; color: inherit; display: flex; align-items: center; gap: 10px; padding: 0 18px 0 12px; box-sizing: border-box">
+        <dc-import name="Mascot" mood="happy" size="{{ 28 }}" hint-size="28px,28px"></dc-import>
+        <span style="font-size: 14px; font-weight: 500">Pasted safely</span>
+        <span style="margin-left: auto; font-size: 13px; color: #5ED1B0">{{hiddenCount}} hidden</span>
+      </button>
+    </sc-if>
+  </div>
+
+  <div style="position: absolute; left: 160px; top: 560px; width: 540px; height: 190px; background: #0F1216; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; gap: 6px; padding: 10px 14px; background: #171B20">
+      <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #3A4048"></span>
+      <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #3A4048"></span>
+      <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #3A4048"></span>
+      <span style="margin-left: 10px; font-size: 12px; color: #9AA3AD">payments-api — terminal</span>
+    </div>
+    <div style="flex: 1; padding: 14px 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.7; color: #C9D1D9">Error: auth failed for rahul.k@customer-mail.in<br>host=payments-db-01.int.corp<br>Authorization: Bearer sk-live-4f9a…c21e</div>
+    <div style="padding: 0 16px 14px; display: flex; align-items: center; gap: 10px">
+      <button type="button" class="h-btn" onClick="{{toCaught}}" style="border: 0; background: #F5F5F7; color: #0A0A0B; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 999px">{{copyLabel}}</button>
+      <span style="font-size: 12px; color: #8C96A0">Then paste into the AI chat</span>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 740px; top: 560px; width: 540px; height: 190px; background: #FFFFFF; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; color: #1D1D1F">
+    <div style="display: flex; align-items: center; gap: 6px; padding: 10px 14px; background: #F0F0F2">
+      <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #D2D2D7"></span>
+      <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #D2D2D7"></span>
+      <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #D2D2D7"></span>
+      <span style="margin-left: 10px; font-size: 12px; color: #6E6E73">chatgpt.com</span>
+    </div>
+    <div style="flex: 1; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px">
+      <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+        <div class="h-in" style="align-self: flex-end; max-width: 440px; background: #F0F0F2; border-radius: 16px; padding: 10px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap">{{preview}}</div>
+      </sc-if>
+      <div style="border: 1px solid #D2D2D7; border-radius: 14px; padding: 11px 14px; font-size: 13px; color: #6E6E73">{{inputText}}</div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; top: 780px; width: 1440px; height: 120px; background: #FFFFFF; display: flex; align-items: center; padding: 0 40px; box-sizing: border-box">
+    <dc-import name="Mascot" mood="{{mood}}" size="{{ 64 }}" hint-size="64px,64px"></dc-import>
+    <div style="position: absolute; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <span style="font-size: 12px; color: #6E6E73">Clipboard Guard</span>
+      <span class="h-in" style="border: 1.5px solid #1D1D1F; border-radius: 999px; padding: 8px 20px; font-size: 18px; color: #1D1D1F; background: #FFFFFF">{{caption}}</span>
+    </div>
+    <button type="button" class="h-btn" onClick="{{toIdle}}" style="margin-left: auto; border: 1px solid #D2D2D7; background: #FFFFFF; color: #1D1D1F; font-size: 13px; padding: 9px 16px; border-radius: 999px">Replay</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { stage: 'idle', on: { key: true, email: true, host: false } }; }
+  renderVals() {
+    const stage = this.state.stage;
+    const on = this.state.on;
+    const go = (s) => () => this.setState(s === 'idle' ? { stage: s, on: { key: true, email: true, host: false } } : { stage: s });
+    const dims = { idle: [300, 48, 24], caught: [480, 60, 30], open: [860, 396, 34], done: [320, 48, 24] }[stage];
+    const defs = [
+      { id: 'key', label: 'API key', level: 'critical', sev: 95, levelColor: '#FF7A6B', masked: '[KEY_1]', raw: 'sk-live-4f9a…c21e' },
+      { id: 'email', label: 'Customer email', level: 'high', sev: 75, levelColor: '#F0A43A', masked: '[EMAIL_1]', raw: 'rahul.k@customer-mail.in' },
+      { id: 'host', label: 'Internal hostname', level: 'medium', sev: 50, levelColor: '#E0C35C', masked: '[HOST_1]', raw: 'payments-db-01.int.corp' }
+    ];
+    const items = defs.map((d) => {
+      const isOn = !!on[d.id];
+      return Object.assign({}, d, {
+        on: isOn ? 'true' : 'false',
+        shown: isOn ? d.raw + '  →  ' + d.masked : d.raw + '  (will be sent)',
+        aria: (isOn ? 'Stop hiding ' : 'Hide ') + d.label,
+        trackColor: isOn ? '#5ED1B0' : '#3A3A3F',
+        knobLeft: isOn ? '21px' : '3px',
+        toggle: () => this.setState({ on: Object.assign({}, on, { [d.id]: !isOn }) })
+      });
+    });
+    const shown = defs.filter((d) => !on[d.id]).map((d) => d.sev).sort((a, b) => b - a);
+    const score = Math.min(100, shown.length ? shown[0] + 5 * shown.slice(1).filter((s) => s >= 75).length : 12);
+    const pick = (id) => { const d = defs.find((x) => x.id === id); return on[id] ? d.masked : d.raw; };
+    const preview = 'Error: auth failed for ' + pick('email') + '\nhost=' + pick('host') + '\nAuthorization: Bearer ' + pick('key');
+    const scoreColor = score >= 80 ? '#FF7A6B' : score >= 51 ? '#F0A43A' : score >= 26 ? '#E0C35C' : '#5ED1B0';
+    const band = score >= 80 ? 'would be blocked' : score >= 51 ? 'needs cleaning' : score >= 26 ? 'warning only' : 'safe to paste';
+    const captions = { idle: 'Copy anything.', caught: 'Hussh notices before you paste.', open: 'You choose what the AI sees.', done: 'Pasted safely. Real values come back.' };
+    const moods = { idle: 'calm', caught: 'alert', open: 'shush', done: 'happy' };
+    const inputs = { idle: 'Ask anything', caught: 'Ctrl + V held — Hussh is checking', open: 'Waiting for your choice in Hussh', done: 'Ask a follow-up' };
+    return {
+      isIdle: stage === 'idle', isCaught: stage === 'caught', isOpen: stage === 'open', isDone: stage === 'done',
+      iw: dims[0] + 'px', ih: dims[1] + 'px', ir: dims[2] + 'px',
+      toIdle: go('idle'), toCaught: go('caught'), toOpen: go('open'), toDone: go('done'),
+      items, score, scoreColor, band, preview, scoreWidth: score + '%',
+      hiddenCount: defs.filter((d) => on[d.id]).length,
+      caption: captions[stage], mood: moods[stage], inputText: inputs[stage],
+      copyLabel: stage === 'idle' ? 'Copy error log' : 'Copied'
+    };
+  }
+}
+</script>
+</body>
+</html>

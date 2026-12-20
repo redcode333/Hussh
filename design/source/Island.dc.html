@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hussh island, liquid glass</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid #1F7A66;outline-offset:2px}
+.g-glass{background:rgba(255,255,255,0.58);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,0.75);box-shadow:inset 0 1px 0 rgba(255,255,255,0.9),inset 0 -1px 0 rgba(255,255,255,0.25),0 24px 60px rgba(28,36,48,0.18),0 2px 6px rgba(28,36,48,0.08)}
+.g-tile{background:rgba(255,255,255,0.55);border:1px solid rgba(255,255,255,0.8);box-shadow:inset 0 1px 0 rgba(255,255,255,0.9)}
+.g-morph{transition:width .62s cubic-bezier(.34,1.22,.64,1),height .62s cubic-bezier(.34,1.22,.64,1),border-radius .62s cubic-bezier(.34,1.22,.64,1)}
+.g-thumb{transition:left .5s cubic-bezier(.34,1.3,.64,1),width .5s cubic-bezier(.34,1.3,.64,1)}
+.g-knob{transition:left .38s cubic-bezier(.34,1.5,.64,1)}
+.g-track{transition:background-color .3s ease}
+.g-bar{transition:width .55s cubic-bezier(.34,1.2,.64,1),background-color .35s ease}
+.g-num{transition:color .35s ease}
+.g-press{transition:transform .16s cubic-bezier(.34,1.5,.64,1),background-color .2s ease}.g-press:active{transform:scale(.95)}
+@keyframes gIn{from{opacity:0;transform:translateY(8px) scale(.97);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+.g-in{animation:gIn .5s cubic-bezier(.32,.72,0,1) .12s both}
+@keyframes gScan{from{width:3%}to{width:100%}}
+.g-scan{width:100%;animation:gScan 1.4s cubic-bezier(.4,0,.2,1) both}
+@keyframes gFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-18px)}}
+.g-float{animation:gFloat 16s ease-in-out infinite}
+@keyframes gPulse{0%,100%{opacity:1}50%{opacity:.35}}
+.g-pulse{animation:gPulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.g-in,.g-scan,.g-float,.g-pulse{animation:none}.g-morph,.g-thumb,.g-knob,.g-track,.g-bar,.g-num,.g-press{transition:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: #E9E8E4; font-family: Inter, system-ui, sans-serif; color: #121417">
+  <div aria-hidden="true" class="g-float" style="position: absolute; width: 520px; height: 520px; left: 120px; top: 80px; border-radius: 50%; background: #9FD9C6; filter: blur(70px); opacity: 0.85"></div>
+  <div aria-hidden="true" class="g-float" style="position: absolute; width: 460px; height: 460px; right: 140px; top: 40px; border-radius: 50%; background: #F7C38B; filter: blur(80px); opacity: 0.8; animation-delay: -6s"></div>
+  <div aria-hidden="true" class="g-float" style="position: absolute; width: 560px; height: 420px; left: 520px; top: 420px; border-radius: 50%; background: #A9C4F5; filter: blur(90px); opacity: 0.75; animation-delay: -10s"></div>
+
+  <div style="position: absolute; left: 150px; top: 560px; width: 540px; background: rgba(255,255,255,0.72); border: 1px solid rgba(255,255,255,0.9); border-radius: 20px; overflow: hidden; box-shadow: 0 18px 40px rgba(28,36,48,0.12)">
+    <div style="display: flex; align-items: center; gap: 6px; padding: 11px 14px; border-bottom: 1px solid rgba(18,20,23,0.06)">
+      <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #D6D5D1"></span><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #D6D5D1"></span><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #D6D5D1"></span>
+      <span style="margin-left: 10px; font-size: 12px; color: #5E636B">payments-api — terminal</span>
+    </div>
+    <div style="padding: 14px 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.75; color: #2B2F35">Error: auth failed for rahul.k@customer-mail.in<br>host=payments-db-01.int.corp<br>Authorization: Bearer sk-live-4f9a…c21e</div>
+    <div style="padding: 0 16px 16px; display: flex; align-items: center; gap: 10px">
+      <button type="button" class="g-press" onClick="{{copy}}" style="border: 0; background: #121417; color: #FFFFFF; font-size: 13px; font-weight: 500; padding: 9px 16px; border-radius: 999px">{{copyLabel}}</button>
+      <span style="font-size: 12px; color: #5E636B">Copy it, then paste into any AI chat</span>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 750px; top: 560px; width: 540px; height: 196px; background: rgba(255,255,255,0.72); border: 1px solid rgba(255,255,255,0.9); border-radius: 20px; overflow: hidden; box-shadow: 0 18px 40px rgba(28,36,48,0.12); display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; gap: 6px; padding: 11px 14px; border-bottom: 1px solid rgba(18,20,23,0.06)">
+      <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #D6D5D1"></span><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #D6D5D1"></span><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #D6D5D1"></span>
+      <span style="margin-left: 10px; font-size: 12px; color: #5E636B">chatgpt.com</span>
+    </div>
+    <div style="flex: 1; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px">
+      <sc-if value="{{pasted}}" hint-placeholder-val="{{ false }}">
+        <div class="g-in" style="align-self: flex-end; max-width: 440px; background: #F1F0EC; border-radius: 16px; padding: 10px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap">{{preview}}</div>
+      </sc-if>
+      <div style="border: 1px solid rgba(18,20,23,0.12); border-radius: 14px; padding: 11px 14px; font-size: 13px; color: #5E636B; background: #FFFFFF">{{inputText}}</div>
+    </div>
+  </div>
+
+  <div class="g-glass g-morph" style="position: absolute; left: 50%; top: 22px; transform: translateX(-50%); width: {{iw}}; height: {{ih}}; border-radius: {{ir}}; overflow: hidden; box-sizing: border-box">
+
+    <sc-if value="{{isPill}}" hint-placeholder-val="{{ true }}">
+      <button type="button" class="g-in" onClick="{{expand}}" aria-label="Open Hussh" style="width: 100%; height: 100%; border: 0; background: transparent; color: inherit; display: flex; align-items: center; gap: 10px; padding: 0 18px 0 10px; box-sizing: border-box">
+        <dc-import name="Mascot" mood="{{mood}}" size="{{ 30 }}" hint-size="30px,30px"></dc-import>
+        <span style="font-size: 14px; font-weight: 600">{{pillTitle}}</span>
+        <span style="margin-left: auto; font-size: 13px; color: {{pillSideColor}}">{{pillSide}}</span>
+      </button>
+    </sc-if>
+
+    <sc-if value="{{isCaught}}" hint-placeholder-val="{{ false }}">
+      <div class="g-in" style="height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 10px; box-sizing: border-box">
+        <dc-import name="Mascot" mood="alert" size="{{ 38 }}" hint-size="38px,38px"></dc-import>
+        <div style="display: flex; flex-direction: column; gap: 1px">
+          <span style="font-size: 14px; font-weight: 600">API key copied</span>
+          <span style="font-size: 12px; color: #5E636B">Hussh will clean it if it goes to an AI tool</span>
+        </div>
+        <button type="button" class="g-press" onClick="{{review}}" style="margin-left: auto; border: 0; background: #121417; color: #FFFFFF; font-size: 13px; font-weight: 500; padding: 10px 16px; border-radius: 999px">Review</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isOpen}}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; height: 100%; box-sizing: border-box">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <dc-import name="Mascot" mood="{{mood}}" size="{{ 36 }}" hint-size="36px,36px"></dc-import>
+          <div role="tablist" aria-label="Hussh sections" style="position: relative; display: flex; background: rgba(18,20,23,0.06); border-radius: 999px; padding: 3px">
+            <span aria-hidden="true" class="g-thumb" style="position: absolute; top: 3px; left: {{thumbLeft}}; width: 96px; height: 32px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 2px 8px rgba(28,36,48,0.14)"></span>
+            <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+              <button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}" style="position: relative; width: 96px; height: 32px; border: 0; background: transparent; border-radius: 999px; font-size: 13px; font-weight: 500; color: {{t.fg}}">{{t.label}}</button>
+            </sc-for>
+          </div>
+          <span style="margin-left: auto; font-size: 12px; color: #5E636B">{{headerNote}}</span>
+          <button type="button" class="g-press" onClick="{{collapse}}" aria-label="Close" style="width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(18,20,23,0.06); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3B4047" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+
+        <sc-if value="{{tabHome}}" hint-placeholder-val="{{ false }}">
+          <div class="g-in" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+            <div class="g-tile" style="border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+              <span style="font-size: 13px; color: #5E636B">Your exposure today</span>
+              <span style="font-size: 40px; font-weight: 600; letter-spacing: -0.03em; color: #1F7A66">23</span>
+              <span style="font-size: 12px; color: #5E636B">14 pastes · 3 cleaned</span>
+            </div>
+            <div class="g-tile" style="border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+              <span style="font-size: 13px; color: #5E636B">Whispers</span>
+              <span style="font-size: 15px; font-weight: 600">payment-engine</span>
+              <div style="display: flex; gap: 4px" role="img" aria-label="4 of 5 pieces shared"><span style="flex: 1; height: 8px; border-radius: 4px; background: #D9573F"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: #D9573F"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: #D9573F"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: #D9573F"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: rgba(18,20,23,0.1)"></span></div>
+              <span style="font-size: 12px; color: #A33A26">4 of 5 pieces shared this week</span>
+            </div>
+            <div class="g-tile" style="border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+              <span style="font-size: 13px; color: #5E636B">Where you paste</span>
+              <div style="display: flex; justify-content: space-between; font-size: 13px"><span>Claude · company</span><span style="font-weight: 600; color: #1F7A66">92</span></div>
+              <div style="display: flex; justify-content: space-between; font-size: 13px"><span>ChatGPT · personal</span><span style="font-weight: 600; color: #B7791F">48</span></div>
+              <div style="display: flex; justify-content: space-between; font-size: 13px"><span>pdf-ai-free.site</span><span style="font-weight: 600; color: #C2412D">?</span></div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{tabClip}}" hint-placeholder-val="{{ false }}">
+          <div class="g-in" style="display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <sc-for list="{{items}}" as="item" hint-placeholder-count="3">
+                <div class="g-tile" style="display: flex; align-items: center; gap: 12px; border-radius: 18px; padding: 11px 12px 11px 14px">
+                  <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{item.dot}}; flex: none"></span>
+                  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                    <span style="font-size: 14px; font-weight: 500">{{item.label}} <span style="font-weight: 400; color: #5E636B">· {{item.level}}</span></span>
+                    <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5E636B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{item.shown}}</span>
+                  </div>
+                  <button type="button" class="g-track" onClick="{{item.toggle}}" aria-pressed="{{item.on}}" aria-label="{{item.aria}}" style="width: 48px; height: 28px; border: 0; border-radius: 999px; background-color: {{item.track}}; position: relative; padding: 0; flex: none">
+                    <span class="g-knob" aria-hidden="true" style="position: absolute; top: 3px; left: {{item.knob}}; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 6px rgba(28,36,48,0.25)"></span>
+                  </button>
+                </div>
+              </sc-for>
+            </div>
+            <div class="g-tile" style="border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 9px">
+              <div style="display: flex; align-items: flex-end; justify-content: space-between">
+                <div style="display: flex; flex-direction: column; gap: 2px">
+                  <span style="font-size: 12px; color: #5E636B">Risk if pasted now</span>
+                  <span class="g-num" style="font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: {{scoreColor}}">{{score}}</span>
+                </div>
+                <span style="font-size: 12px; color: #5E636B; text-align: right; line-height: 1.5">{{band}}<br>was 91 as copied</span>
+              </div>
+              <div aria-hidden="true" style="height: 6px; border-radius: 999px; background: rgba(18,20,23,0.08); overflow: hidden"><div class="g-bar" style="height: 6px; width: {{scoreWidth}}; background-color: {{scoreColor}}; border-radius: 999px"></div></div>
+              <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; color: #2B2F35; background: rgba(255,255,255,0.7); border-radius: 12px; padding: 10px 12px; white-space: pre-wrap">{{preview}}</div>
+            </div>
+          </div>
+          <div class="g-in" style="display: flex; align-items: center; gap: 8px">
+            <button type="button" class="g-press" onClick="{{paste}}" style="border: 0; background: #121417; color: #FFFFFF; font-size: 14px; font-weight: 500; padding: 12px 22px; border-radius: 999px">Paste cleaned</button>
+            <button type="button" class="g-press" style="border: 0; background: rgba(18,20,23,0.07); color: #121417; font-size: 14px; padding: 12px 18px; border-radius: 999px">Open in company Claude</button>
+            <span style="margin-left: auto; font-size: 12px; color: #5E636B">Real values come back in the reply</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{tabDrop}}" hint-placeholder-val="{{ false }}">
+          <div class="g-in" style="display: flex; flex-direction: column; gap: 10px">
+            <sc-if value="{{dropEmpty}}" hint-placeholder-val="{{ true }}">
+              <button type="button" class="g-press" onClick="{{drop}}" style="width: 100%; border: 1.5px dashed rgba(18,20,23,0.22); background: rgba(255,255,255,0.35); border-radius: 22px; padding: 26px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #121417">
+                <span style="font-size: 16px; font-weight: 600">Drop a file before you upload it to AI</span>
+                <span style="font-size: 13px; color: #5E636B">Click to try with customers_q4.csv · nothing leaves this laptop</span>
+              </button>
+            </sc-if>
+            <sc-if value="{{dropScan}}" hint-placeholder-val="{{ false }}">
+              <div class="g-tile" style="border-radius: 22px; padding: 22px; display: flex; flex-direction: column; gap: 10px">
+                <span style="font-size: 15px; font-weight: 500">Reading customers_q4.csv · 1,240 rows</span>
+                <div aria-hidden="true" style="height: 8px; background: rgba(18,20,23,0.08); border-radius: 999px; overflow: hidden"><div class="g-scan" style="height: 8px; background: #1F7A66; border-radius: 999px"></div></div>
+              </div>
+            </sc-if>
+            <sc-if value="{{dropDone}}" hint-placeholder-val="{{ false }}">
+              <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px">
+                <div class="g-tile" style="border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; font-weight: 500">customers_q4.csv</span><span style="font-size: 26px; font-weight: 600; color: #C2412D">97</span></div>
+                  <span style="font-size: 13px; color: #3B4047">1,240 emails · 1,198 phones · 212 PAN · 38 cards</span>
+                </div>
+                <div class="g-tile" style="border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 6px; background: rgba(214,240,231,0.7)">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; font-weight: 500">customers_q4.hussh.csv</span><span style="font-size: 26px; font-weight: 600; color: #1F7A66">9</span></div>
+                  <span style="font-size: 13px; color: #3B4047">Same rows and columns. Cities and totals kept.</span>
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center">
+                <button type="button" class="g-press" style="border: 0; background: #121417; color: #FFFFFF; font-size: 14px; font-weight: 500; padding: 11px 20px; border-radius: 999px">Drag cleaned file into AI</button>
+                <button type="button" class="g-press" onClick="{{resetDrop}}" style="border: 0; background: rgba(18,20,23,0.07); color: #121417; font-size: 14px; padding: 11px 18px; border-radius: 999px">Drop another</button>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{tabAgents}}" hint-placeholder-val="{{ false }}">
+          <div class="g-in" style="display: flex; flex-direction: column; gap: 8px">
+            <div class="g-tile" style="border-radius: 20px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+              <span class="g-pulse" aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #1F7A66"></span>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 14px; font-weight: 500">Claude Code is fixing auth tests</span><div aria-hidden="true" style="height: 5px; background: rgba(18,20,23,0.08); border-radius: 999px"><div style="width: 62%; height: 5px; background: #3D6FD8; border-radius: 999px"></div></div></div>
+              <span style="font-size: 12px; color: #5E636B">payments-api</span>
+            </div>
+            <div class="g-tile" style="border-radius: 20px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; background: rgba(251,232,228,0.75)">
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">Held a read of .env</span><span style="font-size: 12px; color: #7A3326">3 secrets inside. The agent kept working without them.</span></div>
+              <button type="button" class="g-press" onClick="{{agentAct}}" style="border: 0; background: {{agentBg}}; color: {{agentFg}}; font-size: 13px; font-weight: 500; padding: 9px 14px; border-radius: 999px">{{agentLabel}}</button>
+            </div>
+            <div style="display: flex; flex-direction: column; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 0 6px">
+              <div style="display: flex; gap: 14px; padding: 5px 0"><span style="color: #5E636B">11:42</span><span style="flex: 1">read src/routes.ts</span><span style="color: #1F7A66">allowed</span></div>
+              <div style="display: flex; gap: 14px; padding: 5px 0"><span style="color: #5E636B">11:43</span><span style="flex: 1">read .env</span><span style="color: #C2412D">held</span></div>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; font-size: 13px; color: #3B4047">
+    <span>{{hint}}</span>
+    <button type="button" class="g-press" onClick="{{replay}}" style="border: 0; background: rgba(255,255,255,0.7); color: #121417; font-size: 13px; padding: 7px 14px; border-radius: 999px">Replay</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { stage: 'pill', tab: 'home', on: { key: true, email: true, host: false }, drop: 'empty', copied: false, pasted: false, agent: 'idle' }; }
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); }
+  renderVals() {
+    const s = this.state;
+    const defs = [
+      { id: 'key', label: 'API key', level: 'critical', sev: 95, dot: '#C2412D', masked: '[KEY_1]', raw: 'sk-live-4f9a…c21e' },
+      { id: 'email', label: 'Customer email', level: 'high', sev: 75, dot: '#D98A1F', masked: '[EMAIL_1]', raw: 'rahul.k@customer-mail.in' },
+      { id: 'host', label: 'Internal hostname', level: 'medium', sev: 50, dot: '#C9A93A', masked: '[HOST_1]', raw: 'payments-db-01.int.corp' }
+    ];
+    const items = defs.map((d) => {
+      const on = !!s.on[d.id];
+      return Object.assign({}, d, {
+        on: on ? 'true' : 'false', shown: on ? d.raw + '  →  ' + d.masked : d.raw + '  (will be sent)',
+        aria: (on ? 'Stop hiding ' : 'Hide ') + d.label, track: on ? '#1F7A66' : 'rgba(18,20,23,0.18)', knob: on ? '23px' : '3px',
+        toggle: () => this.setState({ on: Object.assign({}, s.on, { [d.id]: !on }) })
+      });
+    });
+    const shown = defs.filter((d) => !s.on[d.id]).map((d) => d.sev).sort((a, b) => b - a);
+    const score = Math.min(100, shown.length ? shown[0] + 5 * shown.slice(1).filter((x) => x >= 75).length : 12);
+    const pick = (id) => { const d = defs.find((x) => x.id === id); return s.on[id] ? d.masked : d.raw; };
+    const preview = 'Error: auth failed for ' + pick('email') + '\nhost=' + pick('host') + '\nAuthorization: Bearer ' + pick('key');
+    const scoreColor = score >= 80 ? '#C2412D' : score >= 51 ? '#D98A1F' : score >= 26 ? '#B7952A' : '#1F7A66';
+    const band = score >= 80 ? 'would be blocked' : score >= 51 ? 'needs cleaning' : score >= 26 ? 'warning only' : 'safe to paste';
+    const scoreMood = score >= 80 ? 'worried' : score >= 51 ? 'alert' : score >= 26 ? 'shush' : 'happy';
+
+    const tabKeys = ['home', 'clip', 'drop', 'agents'];
+    const tabLabels = { home: 'Home', clip: 'Clipboard', drop: 'Drop zone', agents: 'Agents' };
+    const heights = { home: 214, clip: 360, drop: { empty: 206, scan: 176, done: 252 }[s.drop], agents: 274 };
+    let dims;
+    if (s.stage === 'pill') dims = s.pasted ? [300, 48, 24] : [280, 48, 24];
+    else if (s.stage === 'caught') dims = [470, 62, 31];
+    else dims = [780, heights[s.tab], 34];
+
+    let mood = 'calm';
+    if (s.stage === 'pill') mood = s.pasted ? 'happy' : 'calm';
+    else if (s.stage === 'open') mood = s.tab === 'clip' ? scoreMood : s.tab === 'drop' ? ({ empty: 'calm', scan: 'alert', done: 'happy' }[s.drop]) : s.tab === 'agents' ? 'shush' : 'calm';
+
+    const go = (patch) => () => this.setState(patch);
+    const tabs = tabKeys.map((k) => ({ label: tabLabels[k], sel: s.tab === k ? 'true' : 'false', fg: s.tab === k ? '#121417' : '#5E636B', pick: () => this.setState({ tab: k }) }));
+    const notes = { home: 'Sunday · protected', clip: 'Pasting into chatgpt.com · personal', drop: 'Files never leave this laptop', agents: 'Listening on 127.0.0.1:47821' };
+    const hints = { pill: s.pasted ? 'Pasted safely. Click the island to open it.' : 'Click the island, or copy the error log below.', caught: 'Hussh noticed the copy. Press Review.', open: 'Switch tabs, flip the toggles, watch Shh react.' };
+
+    return {
+      iw: dims[0] + 'px', ih: dims[1] + 'px', ir: dims[2] + 'px',
+      isPill: s.stage === 'pill', isCaught: s.stage === 'caught', isOpen: s.stage === 'open',
+      mood, pillTitle: s.pasted ? 'Pasted safely' : 'Protected', pillSide: s.pasted ? '2 hidden' : 'exposure 23', pillSideColor: s.pasted ? '#1F7A66' : '#5E636B',
+      expand: go({ stage: 'open', tab: 'home' }), collapse: go({ stage: 'pill' }),
+      copy: () => { if (!s.copied) this.setState({ copied: true, pasted: false, stage: 'caught' }); },
+      copyLabel: s.copied ? 'Copied' : 'Copy error log',
+      review: go({ stage: 'open', tab: 'clip' }),
+      paste: () => { this.setState({ stage: 'pill', pasted: true }); clearTimeout(this.t2); this.t2 = setTimeout(() => this.setState({ pasted: false }), 4000); },
+      pasted: s.pasted, preview,
+      inputText: s.stage === 'caught' || (s.stage === 'open' && s.tab === 'clip') ? 'Ctrl + V held — Hussh is checking' : 'Ask anything',
+      tabs, thumbLeft: (3 + tabKeys.indexOf(s.tab) * 96) + 'px', headerNote: notes[s.tab],
+      tabHome: s.tab === 'home', tabClip: s.tab === 'clip', tabDrop: s.tab === 'drop', tabAgents: s.tab === 'agents',
+      items, score, scoreColor, band, scoreWidth: score + '%',
+      dropEmpty: s.drop === 'empty', dropScan: s.drop === 'scan', dropDone: s.drop === 'done',
+      drop: () => { this.setState({ drop: 'scan' }); clearTimeout(this.t1); this.t1 = setTimeout(() => this.setState({ drop: 'done' }), 1500); },
+      resetDrop: go({ drop: 'empty' }),
+      agentAct: go({ agent: s.agent === 'idle' ? 'ticket' : s.agent }),
+      agentLabel: s.agent === 'idle' ? 'Tell Platform' : 'Platform told', agentBg: s.agent === 'idle' ? '#121417' : '#D6F0E7', agentFg: s.agent === 'idle' ? '#FFFFFF' : '#165C4D',
+      hint: hints[s.stage],
+      replay: () => { clearTimeout(this.t1); clearTimeout(this.t2); this.setState({ stage: 'pill', tab: 'home', on: { key: true, email: true, host: false }, drop: 'empty', copied: false, pasted: false, agent: 'idle' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

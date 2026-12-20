@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hussh drop zone flow</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+@keyframes hIn{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.h-in{animation:hIn .42s cubic-bezier(.32,.72,0,1) .14s both}
+.h-island{transition:height .55s cubic-bezier(.32,.72,0,1)}
+@keyframes hScan{from{width:4%}to{width:100%}}
+.h-scan{width:100%;animation:hScan 1.4s cubic-bezier(.4,0,.2,1) both}
+.h-btn{transition:transform .15s ease}.h-btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion: reduce){.h-in,.h-scan{animation:none}.h-island,.h-btn{transition:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; font-family: Inter, system-ui, sans-serif; background: #FFFFFF">
+  <div style="position: absolute; left: 0; top: 0; width: 1440px; height: 780px">
+    <dc-import name="Sky" hint-size="1440px,780px"></dc-import>
+  </div>
+
+  <div class="h-island" style="position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: 900px; height: {{ih}}; box-sizing: border-box; background: #0A0A0B; border: 1px solid rgba(255,255,255,0.08); border-radius: 34px; overflow: hidden; color: #F5F5F7; padding: 18px 20px">
+
+    <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ true }}">
+      <div class="h-in" style="height: 100%; box-sizing: border-box; border: 1.5px dashed #3A3A3F; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 18px">
+        <dc-import name="Mascot" mood="calm" size="{{ 72 }}" hint-size="72px,72px"></dc-import>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 600">Drop a file here before you upload it to AI</h1>
+          <span style="font-size: 14px; color: #A1A1A6">PDF, Word, Excel, CSV or code. The file never leaves this laptop.</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isScanning}}" hint-placeholder-val="{{ false }}">
+      <div class="h-in" style="height: 100%; display: flex; align-items: center; gap: 16px">
+        <dc-import name="Mascot" mood="alert" size="{{ 64 }}" hint-size="64px,64px"></dc-import>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 16px; font-weight: 500">Reading customers_q4.csv · 1,240 rows</span>
+          <div aria-hidden="true" style="height: 8px; background: #26262A; border-radius: 999px; overflow: hidden"><div class="h-scan" style="height: 8px; background: #5ED1B0; border-radius: 999px"></div></div>
+          <span style="font-size: 12px; color: #A1A1A6">Emails, phones, card numbers, PAN, names</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+      <div class="h-in" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <dc-import name="Mascot" mood="happy" size="{{ 44 }}" hint-size="44px,44px"></dc-import>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <h1 style="margin: 0; font-size: 18px; font-weight: 600">Cleaned. Safe to upload.</h1>
+            <span style="font-size: 13px; color: #A1A1A6">2,688 values hidden · cities and totals kept so the AI can still analyse it</span>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px">
+          <div style="background: #161618; border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline">
+              <span style="font-size: 14px; font-weight: 500">customers_q4.csv</span>
+              <span style="font-family: Nunito, Inter, sans-serif; font-weight: 800; font-size: 28px; color: #FF7A6B">97</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #D6D6DB">
+              <div style="display: flex; justify-content: space-between"><span>Email addresses</span><span>1,240</span></div>
+              <div style="display: flex; justify-content: space-between"><span>Phone numbers</span><span>1,198</span></div>
+              <div style="display: flex; justify-content: space-between"><span>PAN numbers</span><span>212</span></div>
+              <div style="display: flex; justify-content: space-between"><span>Card numbers</span><span>38</span></div>
+            </div>
+          </div>
+          <div style="background: #0E2A22; border: 1px solid #1F4A3D; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline">
+              <span style="font-size: 14px; font-weight: 500">customers_q4.hussh.csv</span>
+              <span style="font-family: Nunito, Inter, sans-serif; font-weight: 800; font-size: 28px; color: #5ED1B0">9</span>
+            </div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.7; color: #CFEDE3">name,email,phone,city<br>[NAME_1],[EMAIL_1],[PHONE_1],Pune<br>[NAME_2],[EMAIL_2],[PHONE_2],Indore</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <button type="button" class="h-btn" style="border: 0; background: #5ED1B0; color: #04231A; font-size: 14px; font-weight: 600; padding: 12px 20px; border-radius: 999px">Drag cleaned file into AI</button>
+          <button type="button" class="h-btn" style="border: 0; background: #1E1E21; color: #F5F5F7; font-size: 14px; padding: 12px 18px; border-radius: 999px">Save to Downloads</button>
+          <button type="button" class="h-btn" onClick="{{reset}}" style="margin-left: auto; border: 0; background: transparent; color: #A1A1A6; font-size: 13px; padding: 12px 8px">Drop another</button>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="position: absolute; left: 50%; top: 540px; transform: translateX(-50%); width: 520px; background: #FFFFFF; border-radius: 18px; padding: 14px; display: flex; align-items: center; gap: 14px; box-sizing: border-box; color: #1D1D1F">
+    <div aria-hidden="true" style="width: 44px; height: 54px; border-radius: 8px; background: #E9F6F1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 7px; box-sizing: border-box; font-size: 11px; font-weight: 600; color: #138A70">CSV</div>
+    <div style="display: flex; flex-direction: column; gap: 2px; flex: 1">
+      <span style="font-size: 15px; font-weight: 500">customers_q4.csv</span>
+      <span style="font-size: 13px; color: #6E6E73">Downloads · 212 KB</span>
+    </div>
+    <button type="button" class="h-btn" onClick="{{drop}}" style="border: 0; background: #0A0A0B; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 16px; border-radius: 999px">Drop on the island</button>
+  </div>
+
+  <div style="position: absolute; left: 0; top: 780px; width: 1440px; height: 120px; background: #FFFFFF; display: flex; align-items: center; padding: 0 40px; box-sizing: border-box">
+    <dc-import name="Mascot" mood="{{mood}}" size="{{ 64 }}" hint-size="64px,64px"></dc-import>
+    <div style="position: absolute; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <span style="font-size: 12px; color: #6E6E73">Drop zone</span>
+      <span style="border: 1.5px solid #1D1D1F; border-radius: 999px; padding: 8px 20px; font-size: 18px; color: #1D1D1F">{{caption}}</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { stage: 'empty' }; }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const stage = this.state.stage;
+    const drop = () => {
+      if (stage !== 'empty') return;
+      this.setState({ stage: 'scanning' });
+      clearTimeout(this.t);
+      this.t = setTimeout(() => this.setState({ stage: 'done' }), 1500);
+    };
+    const reset = () => { clearTimeout(this.t); this.setState({ stage: 'empty' }); };
+    return {
+      isEmpty: stage === 'empty', isScanning: stage === 'scanning', isDone: stage === 'done',
+      ih: { empty: '150px', scanning: '120px', done: '340px' }[stage],
+      mood: { empty: 'calm', scanning: 'alert', done: 'happy' }[stage],
+      caption: { empty: 'Drop it on the island.', scanning: 'Shh reads it, right here.', done: 'Get a clean copy back.' }[stage],
+      drop, reset
+    };
+  }
+}
+</script>
+</body>
+</html>

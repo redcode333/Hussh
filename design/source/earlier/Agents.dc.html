@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hussh agent guard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+@keyframes hPulse{0%,100%{opacity:1}50%{opacity:.35}}
+.h-pulse{animation:hPulse 1.6s ease-in-out infinite}
+@keyframes hWork{from{width:48%}to{width:62%}}
+.h-work{width:62%;animation:hWork 3s ease-out both}
+@media (prefers-reduced-motion: reduce){.h-pulse,.h-work{animation:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; font-family: Inter, system-ui, sans-serif; background: #FFFFFF">
+  <div style="position: absolute; left: 0; top: 0; width: 1440px; height: 780px">
+    <dc-import name="Sky" hint-size="1440px,780px"></dc-import>
+  </div>
+
+  <div style="position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: 900px; box-sizing: border-box; background: #0A0A0B; border: 1px solid rgba(255,255,255,0.08); border-radius: 34px; padding: 16px 20px 20px; color: #F5F5F7; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="font-family: Nunito, Inter, sans-serif; font-size: 22px; font-weight: 800">Agents</span>
+      <span style="margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A1A1A6"><span class="h-pulse" aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #5ED1B0"></span>Listening on 127.0.0.1:47821</span>
+    </div>
+
+    <div style="display: flex; align-items: flex-end; gap: 16px; background: #161618; border-radius: 22px; padding: 16px 18px">
+      <dc-import name="Mascot" mood="calm" size="{{ 72 }}" hint-size="72px,72px"></dc-import>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding-bottom: 6px">
+        <span style="font-size: 15px; font-weight: 500">Claude Code is working</span>
+        <span style="font-size: 13px; color: #A1A1A6">Fixing auth tests in payments-api</span>
+        <div aria-hidden="true" style="height: 6px; background: #26262A; border-radius: 999px; overflow: hidden"><div class="h-work" style="height: 6px; background: #8FB4FF; border-radius: 999px"></div></div>
+      </div>
+      <span style="font-size: 13px; color: #A1A1A6; padding-bottom: 6px">62%</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 16px; background: #2A1512; border: 1px solid #5A2A22; border-radius: 22px; padding: 16px 18px">
+      <dc-import name="Mascot" mood="shush" size="{{ 56 }}" hint-size="56px,56px"></dc-import>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 15px; font-weight: 500">Stopped a read of .env</span>
+        <span style="font-size: 13px; color: #E8B8AF">3 secrets inside: Stripe key, database password, JWT secret. The agent kept working without them.</span>
+      </div>
+      <button type="button" style="border: 0; background: #F5F5F7; color: #0A0A0B; font-size: 13px; font-weight: 600; padding: 10px 16px; border-radius: 999px">See what was held</button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 2px; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+      <div style="display: flex; gap: 14px; padding: 8px 4px; color: #A1A1A6"><span>11:42</span><span style="flex: 1; color: #D6D6DB">read src/routes.ts</span><span style="color: #5ED1B0">allowed</span></div>
+      <div style="display: flex; gap: 14px; padding: 8px 4px; color: #A1A1A6"><span>11:43</span><span style="flex: 1; color: #D6D6DB">read .env</span><span style="color: #FF7A6B">held</span></div>
+      <div style="display: flex; gap: 14px; padding: 8px 4px; color: #A1A1A6"><span>11:43</span><span style="flex: 1; color: #D6D6DB">run cat config/keys.json</span><span style="color: #FF7A6B">held</span></div>
+      <div style="display: flex; gap: 14px; padding: 8px 4px; color: #A1A1A6"><span>11:45</span><span style="flex: 1; color: #D6D6DB">read tests/auth.test.ts</span><span style="color: #5ED1B0">allowed</span></div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; top: 780px; width: 1440px; height: 120px; background: #FFFFFF; display: flex; align-items: center; padding: 0 40px; box-sizing: border-box">
+    <dc-import name="Mascot" mood="shush" size="{{ 64 }}" hint-size="64px,64px"></dc-import>
+    <div style="position: absolute; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <span style="font-size: 12px; color: #6E6E73">Agent Guard</span>
+      <span style="border: 1.5px solid #1D1D1F; border-radius: 999px; padding: 8px 20px; font-size: 18px; color: #1D1D1F">Watch your agents, live.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

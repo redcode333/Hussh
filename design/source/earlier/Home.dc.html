@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hussh home widgets</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; font-family: Inter, system-ui, sans-serif; background: #FFFFFF">
+  <div style="position: absolute; left: 0; top: 0; width: 1440px; height: 780px">
+    <dc-import name="Sky" hint-size="1440px,780px"></dc-import>
+  </div>
+
+  <div style="position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: 1140px; box-sizing: border-box; background: #0A0A0B; border: 1px solid rgba(255,255,255,0.08); border-radius: 34px; padding: 14px 18px 20px; color: #F5F5F7; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <div style="display: flex; gap: 2px">
+        <button type="button" aria-label="Home" aria-pressed="true" style="width: 32px; height: 32px; border: 0; border-radius: 10px; background: #2A2A2E; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></button>
+        <button type="button" aria-label="Clipboard" style="width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A1A1A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg></button>
+        <button type="button" aria-label="Drop zone" style="width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A1A1A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+        <button type="button" aria-label="Agents" style="width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A1A1A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg></button>
+      </div>
+      <span style="margin-left: auto; font-size: 12px; color: #A1A1A6; background: #1C1C1F; border-radius: 999px; padding: 6px 12px">Policy synced</span>
+      <span style="font-size: 12px; color: #A1A1A6; background: #1C1C1F; border-radius: 999px; padding: 6px 12px">Offline checks on</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 4px">
+      <dc-import name="Mascot" mood="calm" size="{{ 36 }}" hint-size="36px,36px"></dc-import>
+      <span style="font-family: Nunito, Inter, sans-serif; font-size: 26px; font-weight: 800">Sunday, 20 December</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+      <div style="position: relative; overflow: hidden; background: #138A70; border-radius: 24px; padding: 18px 18px 56px; display: flex; flex-direction: column; gap: 12px; min-height: 300px; box-sizing: border-box">
+        <span style="font-family: Nunito, Inter, sans-serif; font-size: 22px; font-weight: 800">Exposure</span>
+        <span style="font-size: 12px; color: #DFF5EE">Today, all AI tools</span>
+        <span style="font-family: Nunito, Inter, sans-serif; font-weight: 800; font-size: 64px; line-height: 1">23</span>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap">
+          <span style="background: #FFFFFF; color: #0B4F40; font-size: 12px; font-weight: 500; border-radius: 999px; padding: 5px 10px">14 pastes</span>
+          <span style="background: rgba(0,0,0,0.28); font-size: 12px; border-radius: 999px; padding: 5px 10px">3 cleaned</span>
+        </div>
+        <svg style="position: absolute; left: 0; bottom: 0" width="100%" height="44" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="70" cy="58" rx="130" ry="40" fill="#6CC46A"/><ellipse cx="240" cy="62" rx="120" ry="40" fill="#5DB65E"/></svg>
+      </div>
+
+      <div style="position: relative; overflow: hidden; background: #C2412B; border-radius: 24px; padding: 18px 18px 56px; display: flex; flex-direction: column; gap: 10px; min-height: 300px; box-sizing: border-box">
+        <span style="font-family: Nunito, Inter, sans-serif; font-size: 22px; font-weight: 800">Whispers</span>
+        <span style="font-size: 12px; color: #FBE3DE">payment-engine · this week</span>
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px" aria-label="4 of 5 pieces shared" role="img">
+          <span style="height: 10px; background: #FFFFFF; border-radius: 3px"></span>
+          <span style="height: 10px; background: #FFFFFF; border-radius: 3px"></span>
+          <span style="height: 10px; background: #FFFFFF; border-radius: 3px"></span>
+          <span style="height: 10px; background: #FFFFFF; border-radius: 3px"></span>
+          <span style="height: 10px; background: rgba(255,255,255,0.25); border-radius: 3px"></span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 5px; font-size: 13px">
+          <span>Schema · endpoints · host</span>
+          <span>Auth flow <span style="color: #FBE3DE">· today</span></span>
+        </div>
+        <span style="align-self: flex-start; background: #FFFFFF; color: #8A2414; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 5px 10px">4 of 5 — one more is a full map</span>
+        <svg style="position: absolute; left: 0; bottom: 0" width="100%" height="44" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="70" cy="58" rx="130" ry="40" fill="#6CC46A"/><ellipse cx="240" cy="62" rx="120" ry="40" fill="#5DB65E"/></svg>
+      </div>
+
+      <div style="position: relative; overflow: hidden; background: #2D55CF; border-radius: 24px; padding: 18px 18px 56px; display: flex; flex-direction: column; gap: 10px; min-height: 300px; box-sizing: border-box">
+        <span style="font-family: Nunito, Inter, sans-serif; font-size: 22px; font-weight: 800">Agents</span>
+        <span style="font-size: 12px; color: #E1E8FB">Claude Code · payments-api</span>
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px">
+          <div style="display: flex; justify-content: space-between; background: rgba(255,255,255,0.14); border-radius: 10px; padding: 7px 10px"><span>read routes.ts</span><span>ok</span></div>
+          <div style="display: flex; justify-content: space-between; background: #FFFFFF; color: #1C3A99; border-radius: 10px; padding: 7px 10px; font-weight: 500"><span>read .env</span><span>blocked</span></div>
+          <div style="display: flex; justify-content: space-between; background: rgba(255,255,255,0.14); border-radius: 10px; padding: 7px 10px"><span>read auth.test.ts</span><span>ok</span></div>
+        </div>
+        <svg style="position: absolute; left: 0; bottom: 0" width="100%" height="44" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="70" cy="58" rx="130" ry="40" fill="#6CC46A"/><ellipse cx="240" cy="62" rx="120" ry="40" fill="#5DB65E"/></svg>
+      </div>
+
+      <div style="position: relative; overflow: hidden; background: #B4520E; border-radius: 24px; padding: 18px 18px 56px; display: flex; flex-direction: column; gap: 10px; min-height: 300px; box-sizing: border-box">
+        <span style="font-family: Nunito, Inter, sans-serif; font-size: 22px; font-weight: 800">Trust</span>
+        <span style="font-size: 12px; color: #FBE7D6">Where you paste</span>
+        <div style="display: flex; flex-direction: column; gap: 7px; font-size: 13px">
+          <div style="display: flex; justify-content: space-between"><span>Claude · company</span><span style="font-weight: 600">92</span></div>
+          <div style="display: flex; justify-content: space-between"><span>Copilot · company</span><span style="font-weight: 600">88</span></div>
+          <div style="display: flex; justify-content: space-between"><span>ChatGPT · personal</span><span style="font-weight: 600">48</span></div>
+          <div style="display: flex; justify-content: space-between"><span>pdf-ai-free.site</span><span style="font-weight: 600">?</span></div>
+        </div>
+        <svg style="position: absolute; left: 0; bottom: 0" width="100%" height="44" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="70" cy="58" rx="130" ry="40" fill="#6CC46A"/><ellipse cx="240" cy="62" rx="120" ry="40" fill="#5DB65E"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; top: 780px; width: 1440px; height: 120px; background: #FFFFFF; display: flex; align-items: center; padding: 0 40px; box-sizing: border-box">
+    <dc-import name="Mascot" mood="happy" size="{{ 64 }}" hint-size="64px,64px"></dc-import>
+    <div style="position: absolute; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <span style="font-size: 12px; color: #6E6E73">Widgets</span>
+      <span style="border: 1.5px solid #1D1D1F; border-radius: 999px; padding: 8px 20px; font-size: 18px; color: #1D1D1F">Your AI day, up top.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

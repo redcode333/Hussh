@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meet Shh</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1440px; height: 560px; box-sizing: border-box; background: #F4F6F8; font-family: Inter, system-ui, sans-serif; color: #1D1D1F; padding: 56px 80px; display: flex; flex-direction: column; gap: 40px">
+  <div style="display: flex; flex-direction: column; gap: 8px; max-width: 760px">
+    <h1 style="margin: 0; font-size: 36px; font-weight: 600; letter-spacing: -0.02em">Meet Shh, the owl who keeps your secrets</h1>
+    <p style="margin: 0; font-size: 17px; color: #515154; line-height: 1.5">Shh lives in the island. One look tells you what is happening — no reading needed.</p>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+    <div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+      <dc-import name="Mascot" mood="calm" size="{{ 112 }}" hint-size="112px,112px"></dc-import>
+      <span style="font-size: 16px; font-weight: 600">Calm</span>
+      <span style="font-size: 14px; color: #515154; line-height: 1.5">All quiet. You are protected.</span>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+      <dc-import name="Mascot" mood="alert" size="{{ 112 }}" hint-size="112px,112px"></dc-import>
+      <span style="font-size: 16px; font-weight: 600">Alert</span>
+      <span style="font-size: 14px; color: #515154; line-height: 1.5">You copied something sensitive.</span>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+      <dc-import name="Mascot" mood="shush" size="{{ 112 }}" hint-size="112px,112px"></dc-import>
+      <span style="font-size: 16px; font-weight: 600">Shush</span>
+      <span style="font-size: 14px; color: #515154; line-height: 1.5">Held back. Choose what the AI sees.</span>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+      <dc-import name="Mascot" mood="happy" size="{{ 112 }}" hint-size="112px,112px"></dc-import>
+      <span style="font-size: 16px; font-weight: 600">Happy</span>
+      <span style="font-size: 14px; color: #515154; line-height: 1.5">Pasted safely. Back to work.</span>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+      <dc-import name="Mascot" mood="worried" size="{{ 112 }}" hint-size="112px,112px"></dc-import>
+      <span style="font-size: 16px; font-weight: 600">Worried</span>
+      <span style="font-size: 14px; color: #515154; line-height: 1.5">Small pastes are adding up.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
