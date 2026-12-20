@@ -21,11 +21,21 @@ export const judgeSettingsSchema = z.strictObject({
   enabled: z.boolean(),
 });
 
+const findingType = z.string().regex(/^[a-z-]{1,40}$/);
+/** A file cleaned in the drop zone. Never its name: only what kind it was and what was in it. */
+const fileSchema = z.strictObject({
+  type: z.string().regex(/^[a-z0-9]{1,8}$/),
+  size: z.enum(['<100KB', '100KB-1MB', '1-10MB', '10-50MB']),
+  /** Risk of the original. The event's score is the cleaned copy's. */
+  before: z.number().int().min(0).max(100),
+  counts: z.record(findingType, z.number().int().min(1).max(10_000_000)),
+});
+
 export const eventSchema = z.strictObject({
   kind: z.enum(['paste', 'file', 'agent', 'exception']),
   destination: z.strictObject({ app: short, domain: z.string().max(200), accountType: z.enum(['company', 'consumer', 'personal', 'unknown']) }),
   findings: z.array(z.strictObject({
-    type: z.string().regex(/^[a-z-]{1,40}$/),
+    type: findingType,
     severity: z.enum(['critical', 'high', 'medium', 'low']),
     fingerprint: fingerprintSchema.optional(),
   })).max(500),
@@ -36,7 +46,10 @@ export const eventSchema = z.strictObject({
   /** What the context judge made of it. Its reason is free text and is not kept. */
   judge: z.array(z.strictObject({ category: judgeCategory, confidence })).max(10).optional(),
   reason: z.string().max(500).optional(),
+  file: fileSchema.optional(),
   ts: z.iso.datetime(),
+}).refine((e) => !e.file || (e.kind === 'file' && (e.action === 'cleaned' || e.action === 'allowed')), {
+  path: ['file'], message: 'only for a cleaned file',
 });
 
 const bands = z.strictObject({ warn: z.number().int(), clean: z.number().int(), hold: z.number().int() })

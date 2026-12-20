@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { detect } from '@hussh/engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as demo from '../../../fixtures/make-files.ts';
+import { start } from '../../../server/test/helpers.ts';
 import { createDropZone, type FileEvent } from '../src/main/logic/files/drop.ts';
 import { createScanner } from '../src/main/logic/files/scanner.ts';
 import { createGuard } from '../src/main/logic/guard/controller.ts';
@@ -152,6 +153,17 @@ describe('drop zone', () => {
     const sent = JSON.stringify(event);
     for (const raw of [...demo.RAW, 'customers', 'DEMO Customer', dir]) expect(sent).not.toContain(raw);
     expect(detect(sent).filter((f) => f.severity !== 'low')).toEqual([]);
+  });
+
+  it('sends an event the real server accepts', async () => {
+    const server = await start();
+    try {
+      const t = setup();
+      await t.drop.add([t.file('bundle.zip', demo.bundle())]);
+      expect((await (await server.device()).send(t.events[0]!)).statusCode).toBe(201);
+    } finally {
+      await server.stop();
+    }
   });
 
   it('fills placeholders from a file back into an AI reply', async () => {

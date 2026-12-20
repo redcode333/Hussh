@@ -50,6 +50,8 @@ export interface LogData {
   maskedPreview?: string;
   /** Categories the context judge named. */
   judge?: (string | { category: string })[];
+  /** A file cleaned in the drop zone, not sent anywhere. */
+  file?: { type: string; size: string; before: number; counts: Record<string, number> };
   note?: string;
   caseId?: string;
   changed?: string;

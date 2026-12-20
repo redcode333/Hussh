@@ -129,6 +129,9 @@ export function describeItem(item: Pick<TimelineItem, 'type' | 'data'>): { text:
   if (item.type === 'admin') return { text: `Admin changed ${data.changed}`, tone: 'blue' };
   if (item.type === 'refused') return { text: `Raw data refused (${(data.types ?? []).join(', ')})`, tone: 'red' };
   const found = types(data).length ? `, ${list(types(data))}` : '';
+  if (data.file) {
+    return { text: `File cleaned on the laptop (${data.file.type}, ${data.file.size})${found}`, tone: 'green' };
+  }
   const outcome = data.kind === 'exception' ? 'sent with a reason' : (OUTCOMES[data.action ?? ''] ?? data.action);
   const tone = data.action === 'held' || data.action === 'blocked' ? 'red' : data.action === 'cleaned' ? 'green' : 'amber';
   const heard = (data.judge ?? []).map((j) => HEARD[typeof j === 'string' ? j : j.category]).filter(Boolean);

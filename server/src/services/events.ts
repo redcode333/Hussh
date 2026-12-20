@@ -44,9 +44,12 @@ export async function ingest(ctx: Context, device: Device, input: EventInput) {
   const row = await append(ctx.store, 'event', device.id, event);
   const user = event.pseudonymousUser;
 
-  await recordSighting(ctx, event);
-  const { policy } = await readPolicy(ctx);
-  await recordShares(ctx, event, row.seq, forTeam(policy, device.team).whispersThreshold);
+  // A file cleaned in the drop zone has not been sent anywhere yet.
+  if (!event.file) {
+    await recordSighting(ctx, event);
+    const { policy } = await readPolicy(ctx);
+    await recordShares(ctx, event, row.seq, forTeam(policy, device.team).whispersThreshold);
+  }
 
   if (event.action === 'held' || event.action === 'blocked' || event.kind === 'exception') {
     await openCase(ctx, {
