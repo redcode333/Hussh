@@ -3,7 +3,7 @@
  * Electron is not used here: main passes in what touches the operating system.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { detect, fingerprint, mask, score, type Band, type Destination, type Finding } from '@hussh/engine';
+import { detect, fingerprint, mask, score, type Band, type Destination, type Finding, type Vault } from '@hussh/engine';
 import { maskable, visible } from '../../../shared/findings.ts';
 import { JUDGE_FROM_CHARS, JUDGED_RISK, looksLike, SURE, type JudgeLabel } from '../../../shared/judge.ts';
 import type { AccountType, GuardView } from '../../../shared/types.ts';
@@ -339,6 +339,18 @@ export function createGuard(deps: GuardDeps) {
 
   return {
     view,
+    /** Every placeholder in use, so that a file's numbering carries on from here. */
+    placeholders: (): Vault => ({ ...vault.placeholders(now()), ...session.vault }),
+    /** Keeps a cleaned file's placeholders with ours. False if one already stands for something else. */
+    reserve: (map: Vault): Promise<boolean> => run(() => {
+      const clash = Object.entries(map).some(
+        ([placeholder, value]) => (session.vault[placeholder] ?? value) !== value || (session.placeholders.get(value) ?? placeholder) !== placeholder,
+      );
+      if (clash) return false;
+      if (Object.keys(map).length > 0) vault.save(randomUUID(), { original: { text: '' }, map }, now() + KEEP_MS);
+      session = restoreSession({ ...session.vault, ...map });
+      return true;
+    }),
     /** Whether a copy is being held, so that paste keys need watching. */
     watchingPaste: (): boolean => state.pausedUntil === null && (state.held !== null || suspect !== null),
 
