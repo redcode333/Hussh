@@ -15,7 +15,7 @@ const { text, vault } = mask(pasted, findings, session);
 // pasted: "mail demo.user@example.test"  ->  text: "mail [EMAIL_1]"
 rehydrate('Sent to [EMAIL_1].', vault);       // "Sent to demo.user@example.test."
 
-score(findings, { accountType: 'company', trainsOnInputs: false, retention: '30 days' });
+score(findings, { accountType: 'company', trainsOnInputs: false, retention: '30 days', exposure: 0.4 });
 // { score: 20, band: 'allow', reasons: ['Contains 1 × email address', 'Company tool ...'] }
 ```
 
@@ -42,6 +42,7 @@ fingerprint(found[0]!, salt);                        // 64 hex characters
 | `score(findings, destination?, { whispers? })` | `{ score, band, reasons }` |
 | `fingerprint(finding, orgSalt)` | salted SHA-256 hex |
 | `hashTerm(term, salt)` | hash for the company word list |
+| `warmUp({ companyList? })` | nothing; call once at start-up |
 
 ### Finding
 
@@ -62,7 +63,7 @@ fingerprint(found[0]!, salt);                        // 64 hex characters
 
 ### Score
 
-`base` = worst item (95/75/50/20), plus 5 for each other item worth 75 or more, max 100. Multiply by exposure: company tool without training 0.4, consumer account with training off 0.7, anything else 1.0. Then take the higher of that and `whispers`. A critical credential never scores below 80. Bands: 0–25 allow, 26–50 warn, 51–79 clean, 80+ hold. Pass only the findings that would be visible; an empty list scores 0.
+`base` = worst item (95/75/50/20), plus 5 for each other item worth 75 or more, max 100. Multiply by the destination's `exposure` field: 0.4 company tool without training, 0.7 consumer account with opt-out, 1.0 personal or unknown (also used when there is no destination). Then take the higher of that and `whispers`. A critical credential never scores below 80. Bands: 0–25 allow, 26–50 warn, 51–79 clean, 80+ hold. Pass only the findings that would be visible; an empty list scores 0.
 
 The same value gets the same placeholder only if it is written the same way. `4111 1111…` and `41111111…` get two, so that `rehydrate` restores the exact text.
 

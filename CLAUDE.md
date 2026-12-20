@@ -85,6 +85,7 @@ WATCHTOWER — apps/watchtower (admin)
 - Must run in under 50 ms for a typical paste. No network calls.
 
 ## Island app (`apps/island`)
+- Call `warmUp()` from the engine once at start-up.
 - Frameless, transparent, always-on-top window centred at the top of the screen; click-through when collapsed except over the pill.
 - Clipboard guard: poll the clipboard; on a sensitive copy show the "caught" state. If the active window is an AI tool (window title / app name list), replace the clipboard with the cleaned text, and offer "Paste original with a reason".
 - Drop zone: accept PDF, DOCX, XLSX, CSV and code; parse locally (pdf-parse, mammoth, SheetJS, papaparse); write a `.hussh.` cleaned copy.
@@ -97,10 +98,10 @@ Match `design/screens/watchtower.png`: range toggle, exposure barcode strip, exp
 
 ## Build order (stop and demo after each)
 1. `packages/engine` + tests
-2. Island UI driven by the real engine, with sample inputs from fixtures/ (all states and motion)
-3. Clipboard guard wired to the engine
-4. Drop zone
-5. Server: events, audit chain, Whispers
+2. Server: events, audit chain, Whispers
+3. Island UI driven by the real engine, with sample inputs from fixtures/ (all states and motion)
+4. Clipboard guard wired to the engine
+5. Drop zone
 6. Watchtower reading from the server
 7. Agent Guard hook
 8. Optional: /judge with an LLM
