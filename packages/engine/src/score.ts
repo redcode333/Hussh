@@ -31,7 +31,7 @@ const NAMES: Record<FindingType, string> = {
   'high-entropy': 'random-looking secret', email: 'email address', phone: 'phone number',
   card: 'card number', pan: 'PAN number', aadhaar: 'Aadhaar number', ifsc: 'IFSC code',
   ipv4: 'IP address', 'internal-host': 'internal server name', codename: 'company name or codename',
-  'table-name': 'database table name', 'api-path': 'API endpoint', 'graphql-type': 'GraphQL type name',
+  'table-name': 'database table name', 'api-path': 'API endpoint', 'graphql-type': 'GraphQL type name', 'auth-logic': 'sign-in (auth) code',
   'env-block': '.env file content', 'code-block': 'source code',
 };
 

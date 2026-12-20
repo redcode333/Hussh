@@ -53,7 +53,7 @@ fingerprint(found[0]!, salt);                        // 64 hex characters
 - `canonical` is the value with evasion tricks undone (decoded, separators removed).
 - `source` is `plain`, `url`, `base64` or `hex`.
 - `value`, `canonical` and the vault are raw data. They must not leave the device.
-- `code-block`, `env-block`, `table-name`, `api-path` and `graphql-type` findings are context. `mask` leaves them readable.
+- `code-block`, `env-block`, `table-name`, `api-path`, `graphql-type` and `auth-logic` findings are context. `mask` leaves them readable.
 - For `api-path`, `canonical` is lower case with ids replaced by `:id`.
 
 ### Severity
@@ -61,7 +61,7 @@ fingerprint(found[0]!, salt);                        // 64 hex characters
 - **critical:** private keys, API keys and tokens, connection strings with a password, `password=` style assignments.
 - **high:** card, Aadhaar, PAN, random-looking tokens, 5 or more distinct emails or phones.
 - **medium:** one email or phone, IFSC, IP, internal host, company term, Stripe test key, placeholder password.
-- **low:** code and `.env` blocks, SQL table names, REST paths, GraphQL type names.
+- **low:** code and `.env` blocks, SQL table names, REST paths, GraphQL type names, auth files and token-checking code.
 
 ### Score
 
