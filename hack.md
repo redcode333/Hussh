@@ -27,7 +27,7 @@ No app can be started yet.
 
 ### Auth detection — 2026-12-20
 - Branch: `fix/engine-auth`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/7
 - Built: `auth-logic` findings (low, not masked) for source files named for auth, login, session, JWT or OAuth, and for jwt.verify, passport, bcrypt.compare and OAuth client setup.
 
 ### Structure names — 2026-12-20
