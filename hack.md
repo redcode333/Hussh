@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine (feat/engine), engine gap fixes, faster company words (perf/company-words), structure names (feat/engine-structure). Next: step 2, server (feat/server).
+Merged: repo setup, step 1 engine (feat/engine), engine gap fixes, faster company words (perf/company-words), structure names (feat/engine-structure), auth detection (fix/engine-auth). Next: step 2, server (feat/server).
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -24,6 +24,11 @@ npm run build                              # does nothing yet: no build scripts
 No app can be started yet.
 
 ## Done
+
+### Auth detection — 2026-12-20
+- Branch: `fix/engine-auth`
+- PR: PR_LINK
+- Built: `auth-logic` findings (low, not masked) for source files named for auth, login, session, JWT or OAuth, and for jwt.verify, passport, bcrypt.compare and OAuth client setup.
 
 ### Structure names — 2026-12-20
 - Branch: `feat/engine-structure`
@@ -103,7 +108,9 @@ No app can be started yet.
 - Anyone who has the company list and its salt can test guesses against it (salted SHA-256 and the Bloom filter are both fast to compute).
 - `warmUp()` exists but nothing calls it yet: there is no island.
 - Structure detection misses: tables named only in ORM code, paths outside `/api` and `/vN`, GraphQL enums and unions. Lower-case prose like "select items from inventory" reads as SQL.
-- No detector for schema names on their own or for auth files.
+- No detector for schema names on their own.
+- Auth detection misses: other languages' libraries, and auth code in files not named for it that uses none of jwt.verify, passport, bcrypt.compare or an OAuth client.
+- Fingerprints: anyone who controls the running server, or has both the server master key and the salt, can test guesses against stored fingerprints. This risk is accepted.
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
 - CI does not run build.
 
