@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AgentSetup } from '../shared/agent.ts';
-import type { HusshApi } from '../shared/types.ts';
+import type { HusshApi, Startup } from '../shared/types.ts';
 
 function AgentGuard({ api }: { api: HusshApi }) {
   const [setup, setSetup] = useState<AgentSetup>();
@@ -59,6 +59,20 @@ function AgentGuard({ api }: { api: HusshApi }) {
   );
 }
 
+function StartAtSignIn({ api }: { api: HusshApi }) {
+  const [startup, setStartup] = useState<Startup>();
+  useEffect(() => void api.startup().then(setStartup), [api]);
+  if (!startup?.available) return null;
+  return (
+    <section aria-label="Startup">
+      <label className="check">
+        <input type="checkbox" checked={startup.on} onChange={(e) => void api.setStartup(e.target.checked).then(setStartup)} />
+        Start Hussh when I sign in
+      </label>
+    </section>
+  );
+}
+
 export function Settings({ api }: { api: HusshApi }) {
   const [url, setUrl] = useState('');
   const [code, setCode] = useState('');
@@ -90,6 +104,7 @@ export function Settings({ api }: { api: HusshApi }) {
       <p role="status" className="small">{message}</p>
     </form>
       <AgentGuard api={api} />
+      <StartAtSignIn api={api} />
     </div>
   );
 }

@@ -14,6 +14,7 @@ const SETUP = {
   addition: '{\n  "hooks": { "PreToolUse": [] }\n}',
 };
 let agentSetup: AgentSetup = SETUP;
+let startup = { available: true, on: false };
 
 /** A stand-in for the preload bridge, which needs Electron. */
 function bridge(today: Summary = summary()) {
@@ -47,6 +48,12 @@ function bridge(today: Summary = summary()) {
     showInFolder: record('showInFolder'),
     dragOut: (id) => void calls.push(['dragOut', id]),
     openSettings: record('openSettings'),
+    startup: async () => startup,
+    setStartup: async (on) => {
+      calls.push(['setStartup', on]);
+      startup = { ...startup, on };
+      return startup;
+    },
     agentSetup: async () => agentSetup,
     installAgent: async () => {
       calls.push(['installAgent']);
@@ -74,6 +81,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   agentSetup = SETUP;
+  startup = { available: true, on: false };
 });
 
 describe('island', () => {
@@ -394,5 +402,24 @@ describe('coding agents', () => {
     render(<Settings api={bridge().api} />);
     expect(await screen.findByText(/will not change it/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Install Agent Guard for Claude Code' })).toBeNull();
+  });
+});
+
+describe('start with Windows', () => {
+  it('is off until ticked', async () => {
+    const fake = bridge();
+    render(<Settings api={fake.api} />);
+    const box = (await screen.findByRole('checkbox', { name: 'Start Hussh when I sign in' })) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    await act(async () => void fireEvent.click(box));
+    expect(fake.calls).toContainEqual(['setStartup', true]);
+    expect(box.checked).toBe(true);
+  });
+
+  it('is not offered by a development build', async () => {
+    startup = { available: false, on: false };
+    render(<Settings api={bridge().api} />);
+    await screen.findByRole('button', { name: 'Install Agent Guard for Claude Code' });
+    expect(screen.queryByRole('checkbox', { name: 'Start Hussh when I sign in' })).toBeNull();
   });
 });

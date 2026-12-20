@@ -114,3 +114,14 @@ export function removeGuard(paths: InstallPaths): void {
   else if (!existsSync(backup) && Object.keys(next).length === 0) rmSync(paths.settings);
   else write(paths.settings, `${JSON.stringify(next, null, 2)}\n`);
 }
+
+/** For the uninstaller: the hook goes, and with it the token and the script it ran. */
+export function uninstallGuard(paths: InstallPaths): void {
+  try {
+    removeGuard(paths);
+  } catch {
+    // The settings cannot be rewritten: the script they name has to stay.
+    return;
+  }
+  rmSync(dirname(paths.script), { recursive: true, force: true });
+}

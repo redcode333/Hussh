@@ -77,6 +77,14 @@ export interface HusshApi {
   agentSetup(): Promise<AgentSetup>;
   installAgent(): Promise<AgentSetup>;
   removeAgent(): Promise<AgentSetup>;
+  /** Starting with Windows; not available to a development build. */
+  startup(): Promise<Startup>;
+  setStartup(on: boolean): Promise<Startup>;
+}
+
+export interface Startup {
+  available: boolean;
+  on: boolean;
 }
 
 export type Exposure = 0.4 | 0.7 | 1;

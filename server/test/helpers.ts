@@ -15,7 +15,7 @@ export const ENROLMENT = 'demo-enrolment-code';
 const HIGH: Partial<Limits> = { global: 100_000, login: 100_000, register: 100_000, events: 100_000, judge: 100_000 };
 
 /** A running app on an empty real database, plus helpers to call it. */
-export async function start(options: { limits?: Partial<Limits>; webDir?: string; judge?: { timeoutMs?: number } } = {}) {
+export async function start(options: { limits?: Partial<Limits>; webDir?: string; judge?: { timeoutMs?: number }; config?: Partial<Config> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'hussh-'));
   const schema = `t_${randomBytes(8).toString('hex')}`;
   const config: Config = {
@@ -29,6 +29,8 @@ export async function start(options: { limits?: Partial<Limits>; webDir?: string
     PORT: 0,
     COOKIE_SECURE: 'false',
     WATCHTOWER_DIR: options.webDir ?? join(dir, 'no-web'),
+    TRUST_PROXY: 'false',
+    ...options.config,
   };
   const { app, ctx } = await buildApp(config, { schema, limits: { ...HIGH, ...options.limits }, judge: options.judge });
 
