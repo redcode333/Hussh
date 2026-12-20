@@ -141,7 +141,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 
 ### Company words — 2026-12-20
 - Branch: `feat/company-words`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/17
 - Built:
   - Watchtower "Company words" under Policies: add by line or CSV, optional category, count, last updated, remove
   - Server: terms sealed with `SERVER_MASTER_KEY`; laptops get salted hashes and a Bloom filter with the policy (`companyList`, versioned in the etag)
