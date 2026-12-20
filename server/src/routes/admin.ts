@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { COOKIE, requireAdmin } from '../auth.ts';
 import type { Deps } from '../app.ts';
 import { HttpError, parse } from '../http.ts';
+import { readAnchors } from '../services/anchors.ts';
 import { actOnCase, caseDetail, listCases } from '../services/cases.ts';
 import { append, verify } from '../services/chain.ts';
 import { writePolicy } from '../services/policy.ts';
@@ -98,5 +99,6 @@ export function adminRoutes(app: FastifyInstance, { ctx, config, sessions, limit
   });
 
   app.get('/v1/stats', admin, async (request) => stats(ctx, parse(statsQuery, request.query).range));
-  app.get('/v1/audit/verify', admin, async () => ctx.lock(() => verify(ctx.store)));
+  app.get('/v1/audit/verify', admin, async () => ctx.lock(() => verify(ctx.store, ctx.anchorPath)));
+  app.get('/v1/audit/anchors', admin, async () => ({ anchors: await readAnchors(ctx.anchorPath) }));
 }

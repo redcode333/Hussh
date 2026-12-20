@@ -7,15 +7,16 @@ function define(table: typeof sqliteTable, str: typeof text, int: typeof integer
     meta: table('meta', { key: str('key').primaryKey(), value: str('value').notNull() }),
     devices: table('devices', {
       id: str('id').primaryKey(), name: str('name').notNull(), team: str('team').notNull(),
-      tokenHash: str('token_hash').notNull(), createdAt: str('created_at').notNull(),
+      tokenHash: str('token_hash').notNull(), pseudonym: str('pseudonym').notNull(), createdAt: str('created_at').notNull(),
     }),
     events: table('events', {
       seq: int('seq').primaryKey(), id: str('id').notNull(), type: str('type').notNull(),
       deviceId: str('device_id').notNull(), receivedAt: str('received_at').notNull(),
       payload: str('payload').notNull(), prevHash: str('prev_hash').notNull(), hash: str('hash').notNull(),
     }),
-    identities: table('identities', {
-      key: str('key').primaryKey(), pseudonym: str('pseudonym').notNull(), deviceId: str('device_id').notNull(),
+    notices: table('notices', {
+      id: str('id').primaryKey(), pseudonym: str('pseudonym').notNull(), caseId: str('case_id').notNull(),
+      message: str('message').notNull(), createdAt: str('created_at').notNull(),
     }),
     assets: table('assets', {
       name: str('name').primaryKey(), criticality: int('criticality').notNull(), pieces: str('pieces').notNull(),

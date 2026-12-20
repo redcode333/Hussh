@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { hmac } from '../crypto.ts';
 import type { Context } from './context.ts';
-import type { AssetInput, EventInput } from './schemas.ts';
+import type { AssetInput, StoredEvent } from './schemas.ts';
 import { openCase } from './cases.ts';
 
 /** M = shared / total × this. The same points the engine gives severities. */
@@ -27,7 +27,7 @@ export function matchesPattern(pattern: string, text: string): boolean {
 }
 
 /** `event` already holds HMAC fingerprints. Only what reached the AI tool counts. */
-export async function recordShares(ctx: Context, event: EventInput, seq: number, threshold: number): Promise<void> {
+export async function recordShares(ctx: Context, event: StoredEvent, seq: number, threshold: number): Promise<void> {
   if (event.action !== 'allowed' && event.action !== 'cleaned') return;
   const { db, t } = ctx.store;
   const arrived = new Set(
@@ -60,8 +60,6 @@ export async function recordShares(ctx: Context, event: EventInput, seq: number,
       kind: 'whispers', pseudonym: user, destination, asset: asset.name,
       score: Math.round(ratio * WEIGHT[asset.criticality as 1 | 2 | 3]),
       shared: known.length, total: pieces.length, seqs: [...known.map((s) => s.seq), seq],
-      // Only something new reopens a case that was closed.
-      isNews: known.some((s) => s.seq === seq),
     });
   }
 }

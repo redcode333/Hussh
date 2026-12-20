@@ -24,6 +24,7 @@ export async function start(options: { limits?: Partial<Limits> } = {}) {
     ENROLMENT_CODE: ENROLMENT,
     DATABASE_URL: postgresUrl,
     SQLITE_PATH: join(dir, 'test.db'),
+    ANCHOR_PATH: join(dir, 'anchors.log'),
     HOST: '127.0.0.1',
     PORT: 0,
     COOKIE_SECURE: 'false',
@@ -39,12 +40,13 @@ export async function start(options: { limits?: Partial<Limits> } = {}) {
 
   async function device(name = 'DEMO-laptop', team = 'demo-team') {
     const reply = await app.inject({
-      method: 'POST', url: '/v1/devices/register', payload: { enrolmentCode: ENROLMENT, deviceName: name, team },
+      method: 'POST', url: '/v1/devices/register', payload: { enrolmentCode: ENROLMENT, deviceName: name, team, osUserHash: 'ab'.repeat(32) },
     });
-    const { token, deviceId } = reply.json() as { token: string; deviceId: string };
+    const { token, deviceId, pseudonym } = reply.json() as { token: string; deviceId: string; pseudonym: string };
     const headers = { authorization: `Bearer ${token}` };
     return {
       deviceId,
+      pseudonym,
       headers,
       send: (event: object) => app.inject({ method: 'POST', url: '/v1/events', headers, payload: event }),
     };
@@ -70,7 +72,6 @@ export function print(salt: string, type: FindingType, canonical: string): strin
 }
 
 export const event = (over: Partial<EventInput> = {}): EventInput => ({
-  pseudonymousUser: 'user-7',
   kind: 'paste',
   destination: { app: 'ChatGPT', domain: 'chatgpt.com', accountType: 'personal' },
   findings: [],

@@ -34,12 +34,12 @@ const four = () => [
 describe(`Whispers (${dialect})`, () => {
   it('opens a case when 4 of 5 pieces reach one tool, not before', async () => {
     const laptop = await server.device();
-    const [first, second, third, fourth] = four().map((e) => ({ ...e, pseudonymousUser: 'u-four' }));
+    const [first, second, third, fourth] = four();
     for (const e of [first, second, third]) await laptop.send(e ?? {});
     expect(await cases()).toEqual([]);
     await laptop.send(fourth ?? {});
     expect(await cases()).toMatchObject([
-      { kind: 'whispers', pseudonymousUser: 'u-four', destination: 'chatgpt.com', shared: 4, total: 5, score: 76, status: 'open' },
+      { kind: 'whispers', pseudonymousUser: laptop.pseudonym, destination: 'chatgpt.com', shared: 4, total: 5, score: 76, status: 'open' },
     ]);
   });
 
@@ -47,36 +47,37 @@ describe(`Whispers (${dialect})`, () => {
     const laptop = await server.device();
     const events = four().map((e, i) => ({
       ...e,
-      pseudonymousUser: 'u-split',
       destination: { app: 'x', domain: i < 2 ? 'claude.ai' : 'poe.com', accountType: 'personal' as const },
     }));
     for (const e of events) await laptop.send(e);
-    expect((await cases()).filter((c) => c.pseudonymousUser === 'u-split')).toEqual([]);
+    expect((await cases()).filter((c) => c.pseudonymousUser === laptop.pseudonym)).toEqual([]);
   });
 
+  const hostFinding = () => ({ type: 'internal-host', severity: 'medium' as const, fingerprint: print(server.ctx.salt, 'internal-host', host) });
+  const mine = async (user: string) => (await cases()).filter((c) => c.pseudonymousUser === user);
+
   it('counts a masked host only when it was allowed through', async () => {
-    const laptop = await server.device();
-    const hostFinding = { type: 'internal-host', severity: 'medium' as const, fingerprint: print(server.ctx.salt, 'internal-host', host) };
-    const send = async (user: string, action: 'cleaned' | 'allowed') => {
-      for (const e of four().slice(0, 3)) await laptop.send({ ...e, pseudonymousUser: user });
-      await laptop.send(event({ pseudonymousUser: user, action, findings: [hostFinding] }));
-      return (await cases()).filter((c) => c.pseudonymousUser === user);
+    const send = async (action: 'cleaned' | 'allowed') => {
+      const laptop = await server.device();
+      for (const e of four().slice(0, 3)) await laptop.send(e);
+      await laptop.send(event({ action, findings: [hostFinding()] }));
+      return mine(laptop.pseudonym);
     };
-    expect(await send('u-cleaned', 'cleaned')).toEqual([]);
-    expect(await send('u-allowed', 'allowed')).toMatchObject([{ shared: 4 }]);
+    expect(await send('cleaned')).toEqual([]);
+    expect(await send('allowed')).toMatchObject([{ shared: 4 }]);
   });
 
   it('does not reopen a case marked expected, and reopens a closed one on news', async () => {
-    const laptop = await server.device();
-    const run = async (user: string, action: string) => {
-      for (const e of four()) await laptop.send({ ...e, pseudonymousUser: user });
-      const found = (await cases()).find((c) => c.pseudonymousUser === user);
+    const run = async (action: string) => {
+      const laptop = await server.device();
+      for (const e of four()) await laptop.send(e);
+      const [found] = await mine(laptop.pseudonym);
       await server.admin('POST', `/v1/cases/${found?.id}/actions`, { action });
-      await laptop.send(event({ pseudonymousUser: user, findings: [{ type: 'internal-host', severity: 'medium', fingerprint: print(server.ctx.salt, 'internal-host', host) }] }));
-      return (await cases()).find((c) => c.pseudonymousUser === user)?.status;
+      await laptop.send(event({ findings: [hostFinding()] }));
+      return (await mine(laptop.pseudonym)).map((c) => c.status);
     };
-    expect(await run('u-expected', 'mark-expected')).toBe('closed');
-    expect(await run('u-closed', 'close')).toBe('open');
+    expect(await run('mark-expected')).toEqual(['closed']);
+    expect(await run('close')).toEqual(['open']);
   });
 
   it.each([

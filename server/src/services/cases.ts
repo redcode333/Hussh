@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
 import { append } from './chain.ts';
 import type { Context } from './context.ts';
 import type { CaseAction } from './schemas.ts';
@@ -8,29 +8,45 @@ export interface CaseInput {
   kind: 'whispers' | 'event';
   pseudonym: string;
   destination: string;
+  /** Empty for event cases. */
   asset: string;
   score: number;
   shared: number;
   total: number;
   seqs: number[];
-  isNews: boolean;
 }
 
+const assetsOf = (column: string): string[] => (column ? (JSON.parse(column) as string[]) : []);
+
+/**
+ * One case per person, destination and kind per day (UTC). Later events that day join
+ * its timeline. A Whispers case marked expected keeps absorbing that asset on later
+ * days too, without being raised again.
+ */
 export async function openCase({ store: { db, t } }: Context, input: CaseInput): Promise<void> {
-  const { seqs, isNews, ...fields } = input;
-  const key = JSON.stringify([input.kind, input.pseudonym, input.destination, input.asset]);
+  const { seqs, asset, ...fields } = input;
   const now = new Date().toISOString();
-  const [existing] = await db.select().from(t.cases).where(eq(t.cases.key, key));
+  const key = JSON.stringify([input.kind, input.pseudonym, input.destination, now.slice(0, 10)]);
+  const same = await db.select().from(t.cases).where(
+    and(eq(t.cases.kind, input.kind), eq(t.cases.pseudonym, input.pseudonym), eq(t.cases.destination, input.destination)),
+  );
+  const expected = asset ? same.find((c) => c.expected === 1 && assetsOf(c.asset).includes(asset)) : undefined;
+  const existing = expected ?? same.find((c) => c.key === key);
   const id = existing?.id ?? randomUUID();
+
   if (!existing) {
-    await db.insert(t.cases).values({ ...fields, id, key, status: 'open', expected: 0, createdAt: now, updatedAt: now });
+    const column = JSON.stringify(asset ? [asset] : []);
+    await db.insert(t.cases).values({ ...fields, asset: column, id, key, status: 'open', expected: 0, createdAt: now, updatedAt: now });
   } else {
-    // "Mark expected" means: do not raise this again.
-    const reopen = existing.status === 'closed' && !existing.expected && isNews;
-    await db.update(t.cases).set({
-      score: Math.max(existing.score, input.score), shared: input.shared, total: input.total,
-      status: reopen ? 'open' : existing.status, updatedAt: now,
-    }).where(eq(t.cases.id, id));
+    const linked = new Set((await db.select().from(t.caseEvents).where(eq(t.caseEvents.caseId, id))).map((l) => l.seq));
+    // Only something new reopens a closed case, and never one marked expected.
+    const reopen = existing.status === 'closed' && !existing.expected && seqs.some((seq) => !linked.has(seq));
+    const assets = [...new Set([...assetsOf(existing.asset), ...(asset ? [asset] : [])])];
+    // The counts shown are those of the highest-scoring asset.
+    const counts = input.score >= existing.score ? { score: input.score, shared: input.shared, total: input.total } : {};
+    await db.update(t.cases)
+      .set({ ...counts, asset: JSON.stringify(assets), status: reopen ? 'open' : existing.status, updatedAt: now })
+      .where(eq(t.cases.id, id));
   }
   for (const seq of seqs) {
     await db.insert(t.caseEvents).values({ key: `${id}:${seq}`, caseId: id, seq }).onConflictDoNothing();
@@ -41,7 +57,7 @@ type CaseRow = Awaited<ReturnType<typeof findCase>>;
 
 const view = (row: NonNullable<CaseRow>) => ({
   id: row.id, kind: row.kind, pseudonymousUser: row.pseudonym, destination: row.destination,
-  asset: row.asset || null, status: row.status, expected: row.expected === 1, score: row.score,
+  assets: assetsOf(row.asset), status: row.status, expected: row.expected === 1, score: row.score,
   shared: row.shared, total: row.total, createdAt: row.createdAt, updatedAt: row.updatedAt,
 });
 
@@ -75,8 +91,8 @@ const NEXT_STATUS: Record<CaseAction, string> = {
 };
 
 /**
- * Record an action. Only open-investigation returns who the person is. Nothing is
- * sent to the device: the actions are a record of what security decided.
+ * Record an action. Only open-investigation returns who the person is. A nudge is
+ * also queued for their laptop; the other actions are a record only.
  */
 export async function actOnCase(ctx: Context, id: string, action: CaseAction, note?: string) {
   const row = await findCase(ctx, id);
@@ -88,12 +104,14 @@ export async function actOnCase(ctx: Context, id: string, action: CaseAction, no
   await db.update(t.cases).set({ status, expected, updatedAt: audit.receivedAt }).where(eq(t.cases.id, id));
   await db.insert(t.caseEvents).values({ key: `${id}:${audit.seq}`, caseId: id, seq: audit.seq });
 
+  if (action === 'nudge') {
+    const message = note ?? `Security asks you to take care with what you share with ${row.destination}.`;
+    await db.insert(t.notices).values({ id: audit.id, pseudonym: row.pseudonym, caseId: id, message, createdAt: audit.receivedAt });
+  }
+
   const result = { case: view({ ...row, status, expected, updatedAt: audit.receivedAt }), auditId: audit.id };
   if (action !== 'open-investigation') return result;
-  const links = await db.select().from(t.identities).where(eq(t.identities.pseudonym, row.pseudonym));
-  const devices = links.length
-    ? await db.select().from(t.devices).where(inArray(t.devices.id, links.map((l) => l.deviceId)))
-    : [];
+  const devices = await db.select().from(t.devices).where(eq(t.devices.pseudonym, row.pseudonym));
   return {
     ...result,
     identity: {
@@ -101,4 +119,15 @@ export async function actOnCase(ctx: Context, id: string, action: CaseAction, no
       devices: devices.map((d) => ({ name: d.name, team: d.team, registeredAt: d.createdAt })),
     },
   };
+}
+
+const NOTICE_DAYS = 7;
+
+/** Messages for one person's laptop from the last week, oldest first. */
+export async function noticesFor({ store: { db, t } }: Context, pseudonym: string) {
+  const since = new Date(Date.now() - NOTICE_DAYS * 86_400_000).toISOString();
+  const rows = await db.select().from(t.notices)
+    .where(and(eq(t.notices.pseudonym, pseudonym), gte(t.notices.createdAt, since)))
+    .orderBy(asc(t.notices.createdAt));
+  return rows.map((n) => ({ id: n.id, message: n.message, createdAt: n.createdAt }));
 }

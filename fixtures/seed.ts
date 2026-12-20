@@ -4,6 +4,7 @@
  *
  *   npm run seed -w server     (uses the same environment as the server)
  */
+import { createHash } from 'node:crypto';
 import { fingerprint, type FindingType } from '@hussh/engine';
 import { buildApp } from '../server/src/app.ts';
 import { loadConfig } from '../server/src/config.ts';
@@ -58,8 +59,9 @@ for (const [match, name, accountType, exposure] of [
 
 const laptops = [];
 for (const [index, team] of ['payments', 'payments', 'support', 'platform'].entries()) {
-  const { deviceId } = await registerDevice(ctx, `DEMO-laptop-${index + 1}`, team);
-  laptops.push({ id: deviceId, team });
+  const osUserHash = createHash('sha256').update(`demo-user-${index + 1}`).digest('hex');
+  const { deviceId, pseudonym } = await registerDevice(ctx, `DEMO-laptop-${index + 1}`, osUserHash, team);
+  laptops.push({ id: deviceId, team, pseudonym });
 }
 
 const tools = {
@@ -108,7 +110,7 @@ for (const { user, day, ...over } of [...story, ...filler].sort((a, b) => b.day 
   const laptop = laptops[user];
   if (!laptop) throw new Error('No such demo laptop');
   const event = eventSchema.parse({
-    pseudonymousUser: `demo-user-${user + 1}`, kind: 'paste', destination: tools.personal,
+    kind: 'paste', destination: tools.personal,
     findings: [], score: 20, band: 'allow', action: 'allowed',
     ts: new Date(Date.now() - day * DAY - (50 - added) * 60_000).toISOString(),
     ...over,

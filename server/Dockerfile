@@ -17,6 +17,7 @@ COPY server/src server/src
 COPY server/scripts server/scripts
 COPY fixtures fixtures
 
+RUN mkdir /data && chown node /data
 WORKDIR /app/server
 USER node
 EXPOSE 8080

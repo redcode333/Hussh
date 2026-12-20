@@ -33,7 +33,8 @@ export async function buildApp(
   const store = await openStore({ databaseUrl: config.DATABASE_URL, sqlitePath: config.SQLITE_PATH, schema: options.schema });
   let ctx: Context;
   try {
-    ctx = await createContext(store, config.SERVER_MASTER_KEY);
+    ctx = await createContext(store, config.SERVER_MASTER_KEY, config.ANCHOR_PATH);
+    await ctx.anchor();
   } catch (error) {
     await store.close();
     throw error;
