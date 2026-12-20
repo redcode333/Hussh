@@ -134,7 +134,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 
 ### Drop zone — 2026-12-20
 - Branch: `feat/drop-zone`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/16
 - Built:
   - Drop on the pill or island, or "Choose file". Text, code, `.env`, JSON, YAML, CSV/TSV, XLSX, DOCX, PDF and zip; 50 MB a file; zips up to 200 files, 100 MB unpacked, two deep, bombs refused
   - Parsed and cleaned in a worker thread with progress and Cancel; `name.hussh.ext` written beside the original, never over a file; DOCX and PDF become `.md`
