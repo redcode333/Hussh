@@ -4,9 +4,10 @@ import type { Hit } from './detectors/hit.ts';
 import { detectNumbers } from './detectors/numbers.ts';
 import { detectPii } from './detectors/pii.ts';
 import { detectSecrets } from './detectors/secrets.ts';
+import { detectStructure } from './detectors/structure.ts';
 import { normalize, spanOf, type View } from './normalize.ts';
 import { resolveOverlaps } from './resolve.ts';
-import { isBlock, type Finding } from './types.ts';
+import { isContext, type Finding } from './types.ts';
 
 export interface DetectOptions {
   companyList?: CompanyList;
@@ -21,7 +22,7 @@ function scanView(view: View, input: string, options: DetectOptions): Finding[] 
     ...detectPii(view.text),
     ...detectNumbers(view.text),
     ...(options.companyList ? detectCompanyTerms(view.text, options.companyList) : []),
-    ...(view.source === 'plain' ? detectBlocks(view.text) : []),
+    ...(view.source === 'plain' ? [...detectBlocks(view.text), ...detectStructure(view.text)] : []),
   ];
   return hits.map((hit) => {
     const [start, end] = spanOf(view, hit.start, hit.end);
@@ -51,6 +52,6 @@ export function detect(text: string, options: DetectOptions = {}): Finding[] {
       for (const finding of same) finding.severity = 'high';
     }
   }
-  const blocks = all.filter((f) => isBlock(f.type));
-  return [...blocks, ...items].sort((a, b) => a.start - b.start || b.end - a.end);
+  const context = all.filter((f) => isContext(f.type));
+  return [...context, ...items].sort((a, b) => a.start - b.start || b.end - a.end);
 }

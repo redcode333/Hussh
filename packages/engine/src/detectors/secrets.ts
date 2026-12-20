@@ -97,11 +97,19 @@ function highEntropy(text: string): Hit[] {
   const hits: Hit[] = [];
   const pattern = /[A-Za-z0-9+/_-]{20,}={0,2}/g;
   for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
-    const token = m[0];
-    if (token.length > 512 || allowlisted(token, text.slice(Math.max(0, m.index - 8), m.index))) continue;
+    let token = m[0];
+    let start = m.index;
+    // In a URL path, leave the leading words ("api/reset/") outside the secret.
+    if (token.startsWith('/') || text.charAt(start - 1) === '/') {
+      const words = /^\/?(?:(?:[a-z-]{1,19}|v\d{1,2})\/)+/.exec(token)?.[0].length ?? 0;
+      token = token.slice(words);
+      start += words;
+      if (token.length < 20) continue;
+    }
+    if (token.length > 512 || allowlisted(token, text.slice(Math.max(0, start - 8), start))) continue;
     if (!looksRandom(token)) continue;
     if (/\s/.test(decodeBase64(token) ?? '')) continue; // encoded prose, scanned decoded instead
-    hits.push({ type: 'high-entropy', severity: 'high', start: m.index, end: m.index + token.length });
+    hits.push({ type: 'high-entropy', severity: 'high', start, end: start + token.length });
   }
   return hits;
 }

@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine (feat/engine), engine gap fixes, faster company words (perf/company-words). Next: feat/engine-structure, then step 2, server (feat/server).
+Merged: repo setup, step 1 engine (feat/engine), engine gap fixes, faster company words (perf/company-words), structure names (feat/engine-structure). Next: step 2, server (feat/server).
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -24,6 +24,16 @@ npm run build                              # does nothing yet: no build scripts
 No app can be started yet.
 
 ## Done
+
+### Structure names — 2026-12-20
+- Branch: `feat/engine-structure`
+- PR: https://github.com/redcode333/Hussh/pull/6
+- Built:
+  - `table-name` (CREATE TABLE, SELECT ... FROM, JOIN, INSERT INTO, UPDATE ... SET, DELETE FROM), `api-path` (`/api/...`, `/v1/...`), `graphql-type`
+  - Severity low; ids in paths become `:id` in `canonical`
+  - Random-token matches in a URL path no longer swallow the leading path words
+- Decisions:
+  - Reported but not masked: masking table names would break the question being asked.
 
 ### Faster company words — 2026-12-20
 - Branch: `perf/company-words`
@@ -92,16 +102,17 @@ No app can be started yet.
 - False alarms possible: four-part versions without "v" or "version" before them read as IPs; a digest written near "key" or "api" (such as a commit hash in an `/api/` URL) read as a secret.
 - Anyone who has the company list and its salt can test guesses against it (salted SHA-256 and the Bloom filter are both fast to compute).
 - `warmUp()` exists but nothing calls it yet: there is no island.
-- No detector for schema, table or endpoint names, which Whispers needs.
+- Structure detection misses: tables named only in ORM code, paths outside `/api` and `/vN`, GraphQL enums and unions. Lower-case prose like "select items from inventory" reads as SQL.
+- No detector for schema names on their own or for auth files.
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
 - CI does not run build.
 
 ## Next
-`feat/engine-structure`: detect SQL table names, REST paths and GraphQL type names.
-
-Then step 2 on `feat/server`: events, audit chain, Whispers. Requirements already set:
+Step 2 on `feat/server`: events, audit chain, Whispers. Requirements already set:
 - Never fingerprint low-entropy values (phones, emails, single words, card numbers). Whispers fingerprints only secrets, hostnames and schema, table and endpoint names.
 - Fingerprints are HMAC-SHA256 with a per-org key generated at setup, stored encrypted with `SERVER_MASTER_KEY`.
-- A test that a database dump without the master key cannot match a phone number.
+- The laptop sends a salted SHA-256 for secrets, hostnames and structure names only (never phones, emails, cards, single words).
+- A test that a database dump without the master key cannot match a known hostname.
+- Whispers assets are defined by structure pieces: tables, endpoints, hosts, auth files.
 
 For the island step: call `warmUp()` at start-up.
