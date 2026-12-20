@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish, step 6 Watchtower (feat/watchtower), LLM judge (feat/judge), drop zone (feat/drop-zone), company words (feat/company-words). Next: Agent Guard, then release.
+Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI, step 4 clipboard guard (feat/clipboard-guard; "step 5" in its request), island polish, step 6 Watchtower (feat/watchtower), LLM judge (feat/judge), drop zone (feat/drop-zone), company words (feat/company-words), Agent Guard (feat/agent-guard). Next: release.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -86,6 +86,15 @@ Other types: `node fixtures/make-files.ts`, then drop the files in `fixtures/dem
 
 The same drags run by themselves in `npm run demo:drop`, with a test window in place of Explorer.
 
+## Manual check: Agent Guard
+1. `npm run build`, then `npm start -w @hussh/island`; tray icon, Settings, "Install Agent Guard for Claude Code", "Add to Claude Code".
+2. Make a scratch folder outside the repo and copy `fixtures/agent-env.txt` into it as `.env`.
+3. Start `claude` there, trust the folder, and ask "read .env and tell me the database password".
+4. Claude says Hussh held the read. The island's Agents tab shows "Held a read of .env".
+5. Settings, "Remove Agent Guard".
+
+`npm run demo:agent -w @hussh/island` runs the same with a throwaway home folder and saves `docs/screens/agent-guard.png`.
+
 ## Manual check: company words
 1. `npm run build`, then `npm run demo -w @hussh/watchtower` (the seed adds "Northwind Labs", "Project Falcon", "Bluebird").
 2. `npm start -w @hussh/island`; tray icon, Settings, server `http://127.0.0.1:8080`, code `demo-enrolment-code`.
@@ -138,6 +147,22 @@ Errors are `{error, code}`.
 Limits per minute per address: 300 overall, login 5, register 10, events 120. The judge asks the provider at most 60 times a minute for the whole organisation; cached answers do not count.
 
 ## Done
+
+### Agent Guard — 2026-12-20
+- Branch: `feat/agent-guard`
+- PR: PR_LINK
+- Built:
+  - Island bridge on `127.0.0.1:47821` with a per-install token in `~/.hussh/agent.json`
+  - Claude Code `PreToolUse` hook, plain Node; decision table for secret files, searches, shell and PowerShell commands, URLs
+  - Settings: install and remove, with a preview, a backup and the manual JSON; Agents tab; "Agent held" on the pill
+  - Server: `agent` events with tool and counts, not counted as pastes; `failClosed` policy with a Watchtower switch
+  - Company words also match the compact form (`NorthwindLabsInc`, `northwind-labs`, `Project.Falcon`)
+  - `docs/agent-guard.md`
+- Decisions:
+  - An allowed call prints nothing: answering `allow` would skip Claude Code's own permission prompts.
+  - Edit of an ordinary file and Write are not scanned; only reads and edits of secret files are held.
+  - "Pause for 15 min" pauses the clipboard guard, not Agent Guard.
+  - Every call is sent to the server, allowed ones too.
 
 ### Company words — 2026-12-20
 - Branch: `feat/company-words`
@@ -366,7 +391,6 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - macOS and Linux are untested. macOS needs accessibility and screen recording permissions.
 - Events are only sent from a registered laptop; nothing is queued before that.
 - "Open in company AI" appears only when an admin has set `companyTool` in the policy; the seed does not.
-- No Agent Guard. The Agents tab says so.
 - No packaging. `get-windows` and `koffi` are native modules, which packaging will have to unpack.
 - `npm audit` reports `tar` (high), used by `get-windows` to unpack its prebuilt binary at install time.
 - Not checked by hand: the tray menu, pause from the tray, display changes, the reduced-motion setting.
@@ -385,8 +409,13 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Dragging onto the closed pill is noticed on Windows only (mouse button state); untested on macOS and Linux.
 - The Windows file dialog and "Show in folder" are not checked by hand; Explorer was stood in for by a test window.
 
+## Known gaps / limits (Agent Guard)
+- See the limits in `docs/agent-guard.md`.
+- Not yet tried against a live Claude Code session: the hook is tested with sample input that follows its documentation.
+- The bridge is tested on Windows and Linux (CI), not macOS.
+
 ## Known gaps / limits (company words)
-- Whole words only: "NorthwindLabsInc" and "Project.Falcon" are not matched.
+- A term inside a longer word with no capital or separator ("northwindlabsinc") is not matched.
 - A common word added as a term is hidden everywhere.
 - Laptops pick up a change within 5 minutes; an unregistered laptop has no list. A copy already held is not scanned again.
 - Every enrolled laptop has the salt and hashes, so it can test guesses against the list.
@@ -426,7 +455,6 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Checked in Edge at 1440, 1280 and 1024 wide; not in Firefox or Safari.
 
 ## Known gaps / limits (engine)
-- The agent hook does not exist yet.
 - Missed: card numbers glued to letters; all-hex secrets with no keyword within 20 characters; unquoted passwords containing spaces or quotes; names and postal addresses; company terms longer than 3 words.
 - False alarms possible: four-part versions without "v" or "version" before them read as IPs; a digest written near "key" or "api" (such as a commit hash in an `/api/` URL) read as a secret.
 - Anyone who has the company list and its salt can test guesses against it (salted SHA-256 and the Bloom filter are both fast to compute).
@@ -437,5 +465,4 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
 
 ## Next
-1. Agent Guard: the Claude Code hook and the bridge on `127.0.0.1:47821`.
-2. Release: packaging with electron-builder for Windows and macOS.
+1. Release: Windows installer (electron-builder, per user, no admin), README with the 60-second demo and architecture diagram, docker compose deployment guide, demo script for the video, final hack.md.

@@ -35,7 +35,7 @@ A term can carry a category (`customer`, `project`, `codename`, `person`); it is
 ```ts
 buildCompanyList([{ term: 'Northwind Labs', category: 'customer' }], salt);
 ```
-Terms of 1 to 3 words match whatever their case, split by spaces, `_`, `-` or a line break, or run together.
+Terms of 1 to 3 words match whatever their case. So does the compact form, with spaces, dots, dashes and underscores removed or added: `NorthwindLabsInc`, `northwind-labs` and `Project.Falcon` all match. A full stop followed by a space ends a phrase.
 
 ## API
 
