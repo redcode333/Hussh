@@ -20,6 +20,22 @@ export async function saveAsset(ctx: Context, asset: AssetInput): Promise<void> 
   await db.insert(t.assets).values(values).onConflictDoUpdate({ target: t.assets.name, set: values });
 }
 
+/** Every asset, and the most pieces of it any one person has shared with one tool. No names. */
+export async function listAssets({ store: { db, t } }: Context) {
+  const shares = await db.select().from(t.shares);
+  return (await db.select().from(t.assets).orderBy(t.assets.name)).map((asset) => {
+    const pieces = (JSON.parse(asset.pieces) as Piece[]).map(({ name, kind, pattern }) => ({ name, kind, pattern }));
+    const counts = new Map<string, { shared: number; destination: string }>();
+    for (const share of shares) {
+      if (share.asset !== asset.name || !pieces.some((p) => p.name === share.piece)) continue;
+      const key = JSON.stringify([share.pseudonym, share.destination]);
+      counts.set(key, { shared: (counts.get(key)?.shared ?? 0) + 1, destination: share.destination });
+    }
+    const furthest = [...counts.values()].sort((a, b) => b.shared - a.shared)[0] ?? null;
+    return { name: asset.name, criticality: asset.criticality, pieces, furthest };
+  });
+}
+
 /** A whole-name, case-insensitive match. Only * is special, so a pattern cannot hang the server. */
 export function matchesPattern(pattern: string, text: string): boolean {
   const body = pattern.split('*').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\w-]{0,64}');

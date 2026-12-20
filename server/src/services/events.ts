@@ -7,6 +7,7 @@ import { append } from './chain.ts';
 import type { Context } from './context.ts';
 import { forTeam, readPolicy } from './policy.ts';
 import type { EventInput, StoredEvent } from './schemas.ts';
+import { recordSighting } from './tools.ts';
 import { recordShares } from './whispers.ts';
 
 export interface Device {
@@ -43,6 +44,7 @@ export async function ingest(ctx: Context, device: Device, input: EventInput) {
   const row = await append(ctx.store, 'event', device.id, event);
   const user = event.pseudonymousUser;
 
+  await recordSighting(ctx, event);
   const { policy } = await readPolicy(ctx);
   await recordShares(ctx, event, row.seq, forTeam(policy, device.team).whispersThreshold);
 

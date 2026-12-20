@@ -67,7 +67,7 @@ describe(`fingerprints at rest (${dialect})`, () => {
     expect((await laptop.send(event({ findings: [{ type: 'internal-host', severity: 'medium', fingerprint: sent }] }))).statusCode).toBe(201);
     await server.admin('PUT', '/v1/assets', { name: 'dump-test', criticality: 1, pieces: [{ name: 'db', kind: 'host', fingerprints: [sent] }] });
 
-    const tables = ['meta', 'devices', 'events', 'notices', 'assets', 'shares', 'cases', 'case_events', 'trust'];
+    const tables = ['meta', 'devices', 'events', 'notices', 'assets', 'shares', 'cases', 'case_events', 'trust', 'sightings'];
     const dump = JSON.stringify(await Promise.all(tables.map((t) => server.ctx.store.raw(`SELECT * FROM ${t}`))));
     // What someone with the dump can compute: the salt is there, the HMAC key is not.
     expect(dump).toContain(server.ctx.salt);

@@ -38,6 +38,9 @@ function define(table: typeof sqliteTable, str: typeof text, int: typeof integer
     trust: table('trust', {
       match: str('match').primaryKey(), entry: str('entry').notNull(),
     }),
+    sightings: table('sightings', {
+      match: str('match').primaryKey(), firstSeen: str('first_seen').notNull(),
+    }),
   };
 }
 

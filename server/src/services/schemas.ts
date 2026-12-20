@@ -67,7 +67,7 @@ export const assetSchema = z.strictObject({
 export const actionSchema = z.strictObject({
   action: z.enum(['request-key-rotation', 'nudge', 'approve-cleaned', 'mark-expected', 'close', 'reopen', 'open-investigation']),
   note: z.string().max(500).optional(),
-});
+}).refine((a) => a.action !== 'open-investigation' || (a.note?.trim().length ?? 0) >= 5, { path: ['note'], message: 'say why the investigation is needed' });
 
 export type EventInput = z.infer<typeof eventSchema>;
 /** What is stored: the server adds the pseudonym bound to the sending device. */

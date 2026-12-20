@@ -124,7 +124,7 @@ describe(`anchors (${dialect})`, () => {
     const [found] = await cases(laptop.pseudonym);
     const seen = (await server.admin('GET', '/v1/cases')).body + (await server.admin('GET', `/v1/cases/${found?.id}`)).body;
     expect(seen).not.toContain('DEMO-ravi-thinkpad');
-    const opened = await server.admin('POST', `/v1/cases/${found?.id}/actions`, { action: 'open-investigation' });
+    const opened = await server.admin('POST', `/v1/cases/${found?.id}/actions`, { action: 'open-investigation', note: 'DEMO: follow up' });
     expect(opened.json().identity.devices).toMatchObject([{ name: 'DEMO-ravi-thinkpad' }]);
   });
 });
