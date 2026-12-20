@@ -87,7 +87,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ### Step 4: clipboard guard — 2026-12-20
 - Branch: `feat/clipboard-guard`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/11
 - Built:
   - Clipboard watched every 300 ms; the cleaned text is on it while an AI tool is in front and the original (with HTML/RTF) everywhere else; fill-back of placeholders copied from an AI tool
   - AI tools recognised by browser tab title, desktop process name, the trust registry, the policy's company tool, and AI-like words for unknown sites
