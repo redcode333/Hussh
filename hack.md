@@ -120,7 +120,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 
 ### LLM judge — 2026-12-20
 - Branch: `feat/judge`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/14
 - Built:
   - Server: Gemini, OpenAI-compatible, Anthropic (official SDK) and Ollama behind one call; admin settings and connection test; `POST /v1/judge` refuses unmasked text, cuts it at 6000 characters, sends it between random tags as data, and checks the answer with zod; 4 s timeout, one retry, 10 minute cache
   - Island: after a paste into an AI tool of more than 200 characters with nothing critical or high, asks in the background; a label at 0.7 or more lifts the risk to at least 60, shows in the banner and Clipboard tab, and goes with the event
