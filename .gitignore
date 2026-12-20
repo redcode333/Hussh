@@ -9,3 +9,4 @@ out/
 *.db-*
 anchors.log
 .impeccable/
+fixtures/demo-files/

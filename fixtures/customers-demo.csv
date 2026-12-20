@@ -1,0 +1,13 @@
+id,name,city,email,phone,password,total
+1,DEMO Customer 1,Pune,demo.person1@example.test,+91 90000 10001,not-a-real-pass,100
+2,DEMO Customer 2,Jaipur,demo.person2@example.test,+91 90000 10002,not-a-real-pass,101
+3,DEMO Customer 3,Kochi,demo.person3@example.test,+91 90000 10003,not-a-real-pass,102
+4,DEMO Customer 4,Indore,demo.person4@example.test,+91 90000 10004,not-a-real-pass,103
+5,DEMO Customer 5,Pune,demo.person5@example.test,+91 90000 10005,not-a-real-pass,104
+6,DEMO Customer 6,Jaipur,demo.person6@example.test,+91 90000 10006,not-a-real-pass,105
+7,DEMO Customer 7,Kochi,demo.person7@example.test,+91 90000 10007,not-a-real-pass,106
+8,DEMO Customer 8,Indore,demo.person8@example.test,+91 90000 10008,not-a-real-pass,107
+9,DEMO Customer 9,Pune,demo.person9@example.test,+91 90000 10009,not-a-real-pass,108
+10,DEMO Customer 10,Jaipur,demo.person10@example.test,+91 90000 10010,not-a-real-pass,109
+11,DEMO Customer 11,Kochi,demo.person11@example.test,+91 90000 10011,not-a-real-pass,110
+12,DEMO Customer 12,Indore,demo.person12@example.test,+91 90000 10012,not-a-real-pass,111
