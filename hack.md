@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine (feat/engine), engine gap fixes (fix/engine-gaps). Next: step 2, server (feat/server).
+Merged: repo setup, step 1 engine (feat/engine), engine gap fixes, faster company words (perf/company-words). Next: feat/engine-structure, then step 2, server (feat/server).
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -24,6 +24,15 @@ npm run build                              # does nothing yet: no build scripts
 No app can be started yet.
 
 ## Done
+
+### Faster company words — 2026-12-20
+- Branch: `perf/company-words`
+- PR: PR_LINK
+- Built:
+  - `buildCompanyList`: salted SHA-256 hashes plus a Bloom filter; only filter hits are hashed with SHA-256
+  - LRU cache (4096 phrases) per list, shared across scans
+  - Benchmark: 20 runs per case, p95 < 50 ms asserted when `CI` is set; cold first scan printed, not asserted
+- Numbers, 20 KB of all-different words with 202 terms, Windows laptop: median 2–4 ms, p95 3–6 ms, cold first scan 21–30 ms (before: median about 25 ms, up to 69 ms).
 
 ### Engine gap fixes — 2026-12-20
 - Branch: `fix/engine-gaps`
@@ -81,14 +90,16 @@ No app can be started yet.
 - No apps yet. Every workspace except `packages/engine` is empty.
 - Missed: card numbers glued to letters; all-hex secrets with no keyword within 20 characters; unquoted passwords containing spaces or quotes; names and postal addresses; company terms longer than 3 words.
 - False alarms possible: four-part versions without "v" or "version" before them read as IPs; a digest written near "key" or "api" (such as a commit hash in an `/api/` URL) read as a secret.
-- Speed: 20 KB of all-different words with a company list does not reliably scan in under 50 ms. Repeated runs on a Windows laptop ranged from 17 to 69 ms (about 2 ms without the list); the time is SHA-256 of about 10,000 phrases. The benchmark can fail on a busy machine.
+- Anyone who has the company list and its salt can test guesses against it (salted SHA-256 and the Bloom filter are both fast to compute).
 - `warmUp()` exists but nothing calls it yet: there is no island.
 - No detector for schema, table or endpoint names, which Whispers needs.
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
 - CI does not run build.
 
 ## Next
-Step 2 on `feat/server`: events, audit chain, Whispers. Requirements already set:
+`feat/engine-structure`: detect SQL table names, REST paths and GraphQL type names.
+
+Then step 2 on `feat/server`: events, audit chain, Whispers. Requirements already set:
 - Never fingerprint low-entropy values (phones, emails, single words, card numbers). Whispers fingerprints only secrets, hostnames and schema, table and endpoint names.
 - Fingerprints are HMAC-SHA256 with a per-org key generated at setup, stored encrypted with `SERVER_MASTER_KEY`.
 - A test that a database dump without the master key cannot match a phone number.
