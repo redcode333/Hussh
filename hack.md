@@ -88,7 +88,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ### Island polish — 2026-12-20
 - Branch: `fix/island-polish`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/12
 - Built:
   - The pill is the default; system blur only with `HUSSH_BLUR=1`
   - Chrome and Edge on Windows: the address bar is read through UI Automation (one PowerShell helper, cached per window and title, 300 ms wait), matched against the trust registry, with the title as fallback
