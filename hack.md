@@ -64,7 +64,7 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ### Server hardening — 2026-12-20
 - Branch: `fix/server-hardening`
-- PR: PR_LINK
+- PR: https://github.com/redcode333/Hussh/pull/9
 - Built:
   - Pseudonym assigned at registration from device id and hashed OS user name; a client-sent one is rejected
   - One case per person, destination and kind per UTC day; a case lists its assets
