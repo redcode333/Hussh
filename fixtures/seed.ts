@@ -1,6 +1,6 @@
 /**
  * DEMO DATA ONLY. Fills an empty database with a made-up organisation: three assets,
- * two AI tools marked as checked, one unlisted site and 50 events over two weeks, with one case
+ * two AI tools marked as checked, one unlisted site and 50 events over a month, with one case
  * already being watched and one closed. No real people or secrets.
  *
  *   npm run seed -w server     (uses the same environment as the server)
@@ -70,6 +70,7 @@ const tools = {
   personal: { app: 'ChatGPT', domain: 'chatgpt.com', accountType: 'personal' },
   company: { app: 'DEMO company assistant', domain: 'demo-assistant.example.test', accountType: 'company' },
   consumer: { app: 'DEMO consumer chat', domain: 'demo-chat.example.test', accountType: 'consumer' },
+  other: { app: 'Claude', domain: 'claude.ai', accountType: 'personal' },
   unlisted: { app: 'DEMO pdf tool', domain: 'demo-pdf-tool.example.test', accountType: 'unknown' },
 } as const;
 
@@ -83,6 +84,9 @@ const finding = (type: string, severity: 'critical' | 'high' | 'medium' | 'low',
 
 // The story: one person describes the payment engine to a personal chatbot, a piece at a time.
 const story: Step[] = [
+  // Both have been in use for a month, so neither counts as new this week.
+  { user: 1, day: 30, maskedPreview: 'rewrite this paragraph', score: 0 },
+  { user: 3, day: 29, destination: tools.other, maskedPreview: 'explain this error message', score: 0 },
   { user: 0, day: 6, maskedPreview: 'why is SELECT * FROM demo_ledger slow?', findings: [finding('table-name', 'low', 'demo_ledger')] },
   { user: 0, day: 5, maskedPreview: 'POST /api/demo-refunds returns 500', findings: [finding('api-path', 'low', '/api/demo-refunds')] },
   { user: 0, day: 3, maskedPreview: 'join demo_settlement_batches to demo_ledger', findings: [finding('table-name', 'low', 'demo_settlement_batches')] },
