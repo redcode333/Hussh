@@ -2,13 +2,15 @@
 // paste and mouse input, checks each step and records docs/screens/clipboard-guard.gif.
 // It takes over the keyboard for about a minute, and stops if another window comes
 // to the front. Needs ffmpeg and Edge.
-import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:https';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { openWindows } from 'get-windows';
 import { _electron, chromium } from 'playwright-core';
 
 const require = createRequire(import.meta.url);
@@ -83,10 +85,48 @@ async function openPage(name, title, note, area) {
   };
 }
 
+/** An ordinary Edge window, with its address bar, on a host name that resolves to this computer. */
+async function openSite(host, title) {
+  const keyFile = join(work, 'key.pem');
+  const certFile = join(work, 'cert.pem');
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', `/CN=${host}`, '-keyout', keyFile, '-out', certFile], { stdio: 'ignore' });
+  const server = createServer({ key: readFileSync(keyFile), cert: readFileSync(certFile) }, (request, response) => {
+    response.setHeader('content-type', 'text/html');
+    response.end(`<!doctype html><meta charset="utf-8"><title>${title}</title><p>Local test page.</p><textarea></textarea>`);
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const context = await chromium.launchPersistentContext(join(work, 'site'), {
+    channel: 'msedge', headless: false, viewport: null, chromiumSandbox: true, ignoreHTTPSErrors: true,
+    ignoreDefaultArgs: ['--enable-automation'],
+    args: [`--host-resolver-rules=MAP ${host} 127.0.0.1:${server.address().port}`, '--no-first-run'],
+  });
+  const tab = context.pages()[0] ?? (await context.waitForEvent('page'));
+  await tab.goto(`https://${host}/c/demo`);
+  await sleep(1500);
+  const window = (await openWindows()).find((w) => w.title.startsWith(title))?.id;
+  if (!window) throw new Error(`No window titled ${title}`);
+  return {
+    async focus() {
+      key(0x12, 0, 0, 0);
+      key(0x12, 0, 2, 0);
+      setFront(window);
+      await sleep(200);
+      if (Number(getFront()) !== window) throw new Error('Another window is in front: stopping');
+      await tab.locator('textarea').focus();
+    },
+    async close() {
+      await context.close();
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
 const app = await _electron.launch({ executablePath: require('electron'), args: [appDir, `--user-data-dir=${join(work, 'hussh')}`], env: { ...process.env } });
 let saved = '';
 let ai;
 let notes;
+let site;
 let recorder;
 try {
   saved = await app.evaluate(({ clipboard }) => clipboard.readText());
@@ -196,11 +236,22 @@ try {
   const after = await ai.paste();
   check('the next paste is cleaned again', after === 'my key is [KEY_1] for review', after);
 
+  // A tab named after a chat, on chatgpt.com: only the address says what it is.
+  // The name points at this computer, so nothing goes to the real site.
+  site = await openSite('chatgpt.com', 'Debug auth error');
+  await notes.focus();
+  await notes.copy(`${fake} for the address check`);
+  await site.focus();
+  await sleep(2000);
+  check('a chat-named tab on chatgpt.com is recognised by its address', (await clipboardText()) === 'my key is [KEY_1] for the address check', await clipboardText());
+  check('the island names ChatGPT', (await island.getByText('ChatGPT is in front').count()) === 1);
+
   console.log('problems:', JSON.stringify(problems));
 } finally {
   recorder?.kill();
   await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), saved).catch(() => {});
   await sleep(700);
+  await site?.close();
   await ai?.context.close();
   await notes?.context.close();
   await app.close();

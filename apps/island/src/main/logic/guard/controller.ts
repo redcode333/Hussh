@@ -257,12 +257,15 @@ export function createGuard(deps: GuardDeps) {
       const front = await deps.foreground();
       const wasInAi = state.dest !== null;
       const rules = deps.rules();
-      const dest = front === 'self' ? state.dest : classify(front, rules.trust, rules.companyTool);
+      const found = front === 'self' ? null : classify(front, rules.trust, rules.companyTool);
+      // Not knowing yet is not the same as not being an AI tool: change nothing.
+      const unsure = front === 'self' || (!found && front.pending === true);
+      const dest = unsure ? state.dest : found;
       // The clipboard first: a copy made in the tool just left still counts as from it.
       const content = await clipboard.read();
       const hash = hashOf(content.text);
       if (hash !== state.current) await copied(content, hash, wasInAi || dest !== null);
-      if (front !== 'self') await apply({ type: 'focus', dest });
+      if (!unsure) await apply({ type: 'focus', dest });
     }),
 
     paste: () => run(() => apply({ type: 'paste', now: now() })),
