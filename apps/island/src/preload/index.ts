@@ -9,8 +9,11 @@ function listen<T>(channel: string, listener: (value: T) => void): () => void {
 
 const api: HusshApi = {
   isDev: process.argv.includes('--hussh-dev'),
-  analyze: (text) => ipcRenderer.invoke('analyze', text),
-  commit: (request) => ipcRenderer.invoke('commit', request),
+  setHidden: (hidden) => ipcRenderer.invoke('set-hidden', hidden),
+  paste: () => ipcRenderer.invoke('paste'),
+  allowOriginal: (reason) => ipcRenderer.invoke('allow-original', reason),
+  openCompanyTool: () => ipcRenderer.invoke('open-company'),
+  scoreAs: (account) => ipcRenderer.invoke('score-as', account),
   summary: () => ipcRenderer.invoke('summary'),
   status: () => ipcRenderer.invoke('status'),
   onStatus: (listener) => listen<Status>('status', listener),

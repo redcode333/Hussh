@@ -1,12 +1,15 @@
-import type { Finding } from '@hussh/engine';
+import type { Band, FindingType, Severity } from '@hussh/engine';
 
-export type AccountType = 'company' | 'personal';
+export type AccountType = 'company' | 'consumer' | 'personal' | 'unknown';
 
-export interface Analysis {
-  findings: Finding[];
-}
+/** This laptop's own count of today. */
+export type LocalSummary = Pick<Summary, 'exposure' | 'pastes' | 'cleaned' | 'destinations'>;
 
 export interface Summary {
+  whispers: WhispersProgress[];
+  /** When the server last answered; null when these are only this laptop's numbers. */
+  syncedAt: number | null;
+  offline: boolean;
   /** Average risk of what was sent today, or null when nothing was. */
   exposure: number | null;
   pastes: number;
@@ -20,32 +23,27 @@ export interface Notice {
   createdAt: string;
 }
 
-export interface CommitRequest {
-  text: string;
-  /** Positions, in the maskable findings, of the items to hide. */
-  hidden: number[];
-  destination: AccountType;
-}
-
-export interface CommitResult {
-  hidden: number;
-}
-
 export interface Settings {
   serverUrl: string;
   registered: boolean;
 }
 
-export interface Status {
-  pausedUntil: number | null;
+export interface Status extends GuardView {
   notice: Notice | null;
 }
 
 /** Everything the renderer can ask of the main process. */
 export interface HusshApi {
   isDev: boolean;
-  analyze(text: string): Promise<Analysis>;
-  commit(request: CommitRequest): Promise<CommitResult>;
+  /** Which items to hide, by position in the list. */
+  setHidden(hidden: number[]): Promise<void>;
+  /** Paste the cleaned text, or leave it on the clipboard when no AI tool is in front. */
+  paste(): Promise<void>;
+  /** Put the original back for one paste, telling security why. */
+  allowOriginal(reason: string): Promise<void>;
+  openCompanyTool(): Promise<void>;
+  /** Development only. */
+  scoreAs(account: 'company' | 'personal' | null): Promise<void>;
   summary(): Promise<Summary>;
   status(): Promise<Status>;
   onStatus(listener: (status: Status) => void): () => void;
@@ -57,4 +55,64 @@ export interface HusshApi {
   setInteractive(interactive: boolean): void;
   settings(): Promise<Settings>;
   register(serverUrl: string, enrolmentCode: string): Promise<{ ok: true } | { ok: false; error: string }>;
+}
+
+export type Exposure = 0.4 | 0.7 | 1;
+
+/** Where "Open in company AI" goes, from the policy. */
+export interface CompanyTool {
+  name: string;
+  url: string;
+}
+
+export interface WhispersProgress {
+  asset: string;
+  destination: string;
+  shared: number;
+  total: number;
+  /** The security team has an open case about it. */
+  raised: boolean;
+}
+
+/** This laptop's day, as the server counts it. */
+export interface DeviceSummary {
+  exposure: number | null;
+  pastes: number;
+  cleaned: number;
+  whispers: WhispersProgress[];
+  syncedAt: number;
+  offline: boolean;
+}
+
+export interface ClipItem {
+  type: FindingType;
+  severity: Severity;
+  /** Enough of the value to recognise it, on screen only. */
+  shown: string;
+  placeholder: string;
+  hidden: boolean;
+}
+
+/** The copy the guard is holding, ready to show. */
+export interface ClipView {
+  id: string;
+  items: ClipItem[];
+  preview: string;
+  score: number;
+  asCopied: number;
+  band: Band;
+  /** The AI tool in front, if any. */
+  tool: string | null;
+}
+
+export interface GuardView {
+  pausedUntil: number | null;
+  clip: ClipView | null;
+  /** An AI tool is in front and policy holds what was copied. */
+  held: boolean;
+  companyTool: string | null;
+  /** Something that just happened. `seq` changes for each. */
+  flash: { seq: number; kind: 'pasted' | 'filled' | 'ready' | 'original'; count: number; score: number } | null;
+  /** A request to show or put away the clipboard. */
+  surface: { seq: number; kind: 'caught' | 'clipboard' | 'leave' } | null;
 }

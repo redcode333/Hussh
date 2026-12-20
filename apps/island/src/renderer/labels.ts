@@ -1,4 +1,4 @@
-import type { Finding, FindingType, Severity } from '@hussh/engine';
+import type { FindingType, Severity } from '@hussh/engine';
 
 const NAMES: Partial<Record<FindingType, string>> = {
   'private-key': 'Private key', 'aws-access-key': 'AWS key', 'github-token': 'GitHub token', 'stripe-key': 'Stripe key',
@@ -13,11 +13,7 @@ export const nameOf = (type: FindingType): string => NAMES[type] ?? 'Sensitive t
 
 export const dotOf: Record<Severity, string> = { critical: '#C2412D', high: '#D98A1F', medium: '#C9A93A', low: '#1F7A66' };
 
-/** Enough of the value to recognise it, on screen only. */
-export const shortened = (value: string): string =>
-  value.length <= 28 ? value : `${value.slice(0, 14)}…${value.slice(-6)}`;
-
-export const worst = (findings: readonly Finding[]): Finding | undefined => {
+export const worst = <T extends { severity: Severity }>(findings: readonly T[]): T | undefined => {
   const rank: Record<Severity, number> = { critical: 3, high: 2, medium: 1, low: 0 };
   return [...findings].sort((a, b) => rank[b.severity] - rank[a.severity])[0];
 };

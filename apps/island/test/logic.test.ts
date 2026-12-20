@@ -1,21 +1,16 @@
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import bcrypt from 'bcryptjs';
-import { detect } from '@hussh/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../../server/src/app.ts';
-import { buildCommit, buildEvent } from '../src/main/logic/commit.ts';
-import { isPaused, pauseFrom, PAUSE_MS } from '../src/main/logic/pause.ts';
+import { pauseFrom, PAUSE_MS } from '../src/main/logic/pause.ts';
 import { serverUrl } from '../src/main/logic/server-client.ts';
 import { createSession } from '../src/main/logic/session.ts';
 import { openStore } from '../src/main/logic/store.ts';
+import { createSync } from '../src/main/logic/sync.ts';
 import { planResize, topCentre, windowSize } from '../src/main/logic/window.ts';
-
-const text = 'mail demo.user@example.test password=not-a-real-pass from demo_table';
 
 describe('window', () => {
   it('sits at the top centre of the work area, also on a second display', () => {
@@ -33,30 +28,8 @@ describe('window', () => {
 
 describe('pause', () => {
   it('lasts 15 minutes', () => {
-    const until = pauseFrom(1000);
-    expect(isPaused(until, 1000 + PAUSE_MS - 1)).toBe(true);
-    expect(isPaused(until, 1000 + PAUSE_MS)).toBe(false);
-    expect(isPaused(null, 0)).toBe(false);
-  });
-});
-
-describe('commit', () => {
-  const findings = detect(text);
-
-  it('hides only the chosen items in the clipboard text, but all of them in the preview', () => {
-    const commit = buildCommit(text, findings, new Set([0]), 'personal');
-    expect(commit.text).toBe('mail [EMAIL_1] password=not-a-real-pass from demo_table');
-    expect(commit.preview).toBe('mail [EMAIL_1] password=[SECRET_1] from demo_table');
-    expect(commit).toMatchObject({ action: 'cleaned', hidden: 1, score: 95, band: 'hold' });
-  });
-
-  it('builds an event with no raw value and no fingerprint for guessable ones', () => {
-    const commit = buildCommit(text, findings, new Set(), 'company');
-    const event = buildEvent(commit, findings, 'company', 'salt', '2026-12-20T00:00:00.000Z');
-    expect(event.action).toBe('allowed');
-    expect(JSON.stringify(event)).not.toMatch(/demo\.user|not-a-real-pass/);
-    expect(event.findings.find((f) => f.type === 'email')).not.toHaveProperty('fingerprint');
-    expect(event.findings.find((f) => f.type === 'secret-assignment')?.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(PAUSE_MS).toBe(15 * 60 * 1000);
+    expect(pauseFrom(1000)).toBe(1000 + PAUSE_MS);
   });
 });
 
@@ -87,49 +60,18 @@ describe('local store', () => {
   });
 });
 
-describe('a server that does not answer', () => {
-  it('does not delay the copy', async () => {
-    const silent = createServer(() => {});
-    await new Promise<void>((done) => silent.listen(0, '127.0.0.1', done));
-    const store = openStore(':memory:');
-    store.set('serverUrl', `http://127.0.0.1:${(silent.address() as AddressInfo).port}`);
-    store.set('token', 'token');
-    let clipboard = '';
-    const session = createSession({
-      store,
-      vault: { available: () => true, seal: (s) => s, open: (s) => s },
-      writeClipboard: (t) => {
-        clipboard = t;
-      },
-      host: 'demo',
-      user: 'demo-user',
-      now: Date.now,
-    });
-    const started = Date.now();
-    const result = await session.commit({ text, hidden: [0], destination: 'personal' });
-    expect(Date.now() - started).toBeLessThan(1000);
-    expect(clipboard).toContain('[EMAIL_1]');
-    silent.closeAllConnections();
-    silent.close();
-    expect(await result.reported).toBe(false);
-    store.close();
-  });
-});
-
 describe('against a real server', () => {
   const dir = mkdtempSync(join(tmpdir(), 'hussh-island-'));
   const password = 'demo-admin-passphrase';
   let server: Awaited<ReturnType<typeof buildApp>>;
   let base = '';
-  let clipboard = '';
   const store = openStore(':memory:');
+  const sync = createSync({ store, connection: () => session.connection(), now: Date.now });
   const session = createSession({
     store,
+    sync,
     // Stands in for the OS key store, which only exists inside Electron.
     vault: { available: () => true, seal: (s) => `sealed:${s}`, open: (s) => s.slice(7) },
-    writeClipboard: (t) => {
-      clipboard = t;
-    },
     host: 'DEMO-laptop.corp.local',
     user: 'demo-user',
     now: Date.now,
@@ -154,14 +96,17 @@ describe('against a real server', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('registers, reports a cleaned paste and receives a nudge until dismissed', async () => {
+  it('registers, shows the server’s numbers and receives a nudge until dismissed', async () => {
+    expect(session.summary()).toEqual({ exposure: null, pastes: 0, cleaned: 0, destinations: [], whispers: [], syncedAt: null, offline: false });
     expect(await session.register(base, 'wrong-code')).toMatchObject({ ok: false });
     expect(await session.register(base, 'demo-enrolment-code')).toEqual({ ok: true });
-    const result = await session.commit({ text, hidden: [0, 1], destination: 'personal' });
-    expect(result.hidden).toBe(2);
-    expect(await result.reported).toBe(true);
-    expect(clipboard).toBe('mail [EMAIL_1] password=[SECRET_1] from demo_table');
-    expect(session.summary()).toMatchObject({ pastes: 1, cleaned: 1 });
+    await sync.send({
+      kind: 'paste', destination: { app: 'ChatGPT', domain: 'chatgpt.com', accountType: 'personal' }, findings: [],
+      score: 0, band: 'allow', action: 'cleaned', maskedPreview: 'mail [EMAIL_1]', ts: new Date().toISOString(),
+    });
+    store.add({ ts: Date.now(), destination: 'ChatGPT', action: 'cleaned', score: 0 });
+    await sync.refreshSummary();
+    expect(session.summary()).toMatchObject({ pastes: 1, cleaned: 1, offline: false, destinations: [{ name: 'ChatGPT' }] });
     expect(await session.nextNotice()).toBeNull();
 
     const login = await server.app.inject({ method: 'POST', url: '/v1/admin/login', payload: { password } });
