@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening (fix/server-hardening). Next: step 3, island UI.
+Merged: repo setup, step 1 engine and its follow-ups, step 2 server (feat/server), server hardening, step 3 island UI (feat/island-ui). Next: step 4, clipboard guard.
 
 ## Push rule
 No `Co-Authored-By`, collaborator or AI attribution lines in commits, squash messages or PR text. Applies to every push.
@@ -13,12 +13,24 @@ Node 22.18 or later (`.nvmrc`).
 
 ```
 npm install
-npm test                        # engine, repo and server tests (server on SQLite)
+npm test                        # engine, server, island and repo tests (server on SQLite)
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/db npx vitest run server   # server on Postgres
 npm run typecheck
 npm run lint
-npm run build                   # does nothing yet: no build scripts
+npm run build                   # builds the island into apps/island/out
 ```
+
+Island (desktop app), in development:
+```
+npm run dev -w @hussh/island          # starts the app; the pill appears at the top of the primary screen
+npm run build -w @hussh/island
+npm start -w @hussh/island            # runs the built app
+npm run screenshots -w @hussh/island  # after a build: writes docs/screens/
+```
+- Open the pill, then the Clipboard tab. The "try it" box (development only) runs the real engine on pasted text; "Try as a copy" shows the caught state.
+- To connect a server: tray icon, Settings, server address (`http://127.0.0.1:8080` locally) and the `ENROLMENT_CODE`. http is accepted only for this computer.
+- The app keeps `hussh.db` in Electron's user data folder: counts and scores, the server address and the sealed device token. No text, no values.
+- The first run needs the Electron binary. If `npm run dev` says it is missing: `node node_modules/electron/install.js`.
 
 Server, SQLite:
 ```
@@ -33,8 +45,6 @@ Server and Postgres in Docker (set POSTGRES_PASSWORD too):
 docker compose --env-file server/.env up --build
 docker compose --env-file server/.env exec server node ../fixtures/seed.ts
 ```
-
-No app UI can be started yet.
 
 ## Server environment variables
 | Name | Needed | Meaning |
@@ -61,6 +71,21 @@ Errors are `{error, code}`.
 Limits per minute per address: 300 overall, login 5, register 10, events 120.
 
 ## Done
+
+### Step 3: island UI — 2026-12-20
+- Branch: `feat/island-ui`
+- PR: https://github.com/redcode333/Hussh/pull/10
+- Built:
+  - Electron + electron-vite + React app: frameless, transparent, always on top, top centre, click-through outside the island, tray menu (Open, Pause for 15 min, Settings, Quit)
+  - Pill, caught and open states with Home, Clipboard, Drop zone and Agents tabs, motion and owl moods from `design/`
+  - Clipboard tab on the real engine (dev-only input): per-item toggles, live score, cleaned preview, copy to clipboard
+  - Local SQLite stats; settings window that registers the device and seals the token with `safeStorage`; nudges polled every 30 s and shown in the pill
+  - Context isolation, sandbox, no Node in the renderer, typed preload bridge, CSP, IPC accepted only from the app's own windows
+  - CI runs `npm run build`
+- Decisions:
+  - Glass fill is 0.9 white, not the design's 0.58: a transparent window cannot blur the desktop behind it, and text was at risk over dark windows.
+  - The button says "Copy cleaned" (or "Copy as is"), not "Paste": the app only puts text on the clipboard.
+  - "Copied safely" is shown only when what was copied scores 25 or less.
 
 ### Server hardening — 2026-12-20
 - Branch: `fix/server-hardening`
@@ -168,6 +193,17 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 - Double encoding, base64 wrapped over lines, ROT13, reversal, encryption
 - Digits written as words, or split by `/`, `_` or letters
 
+## Known gaps / limits (island)
+- No clipboard watching, active-window detection, file cleaning or Agent Guard. The Drop zone and Agents tabs say so.
+- "Pause for 15 min" only changes the label: nothing is watched yet.
+- The try-it box exists only in unpackaged runs, so a packaged app would have no way to give it text. There is no packaging yet.
+- The tool is chosen by hand (personal or company). The server's trust registry is not used: there is no device endpoint for it. The server policy's bands are not used.
+- No company word list is loaded, so codenames are not detected in the app.
+- Events that could not be sent are not retried.
+- The Home tab has no Whispers data: there is no device endpoint for it.
+- Not checked by hand: the tray menu, click-through with a real mouse, display changes, the OS reduced-motion setting, macOS and Linux.
+- Screenshots have a plain backdrop added by the screenshot script; the real window is transparent.
+
 ## Known gaps / limits (server)
 - Fingerprints can be guessed by whoever controls the running server, or has a database copy plus the master key (accepted). Every enrolled laptop knows the salt.
 - Only a nudge reaches the laptop. Key rotation, approve and the rest are recorded only.
@@ -182,19 +218,17 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120.
 - Trust registry entries are unverified: every term is "unknown".
 
 ## Known gaps / limits (engine)
-- The island and Watchtower apps and the agent hook do not exist yet.
+- The Watchtower app and the agent hook do not exist yet.
 - Missed: card numbers glued to letters; all-hex secrets with no keyword within 20 characters; unquoted passwords containing spaces or quotes; names and postal addresses; company terms longer than 3 words.
 - False alarms possible: four-part versions without "v" or "version" before them read as IPs; a digest written near "key" or "api" (such as a commit hash in an `/api/` URL) read as a secret.
 - Anyone who has the company list and its salt can test guesses against it (salted SHA-256 and the Bloom filter are both fast to compute).
-- `warmUp()` exists but nothing calls it yet: there is no island.
 - Structure detection misses: tables named only in ORM code, paths outside `/api` and `/vN`, GraphQL enums and unions. Lower-case prose like "select items from inventory" reads as SQL.
 - No detector for schema names on their own.
 - Auth detection misses: other languages' libraries, and auth code in files not named for it that uses none of jwt.verify, passport, bcrypt.compare or an OAuth client.
 - Fingerprints: anyone who controls the running server, or has both the server master key and the salt, can test guesses against stored fingerprints. This risk is accepted.
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
-- CI does not run build.
 
 ## Next
-Step 3 on `feat/island-ui`: the island UI driven by the real engine, with sample inputs from `fixtures/`.
-- Call `warmUp()` at start-up.
-- Get `fingerprintSalt` and policy from `GET /v1/policy`; map trust `yes/no/unknown` to the engine's destination.
+Step 4 on `feat/clipboard-guard`: the clipboard watcher and active-window detection.
+- On a sensitive copy show the caught state; when an AI tool is in front, put the cleaned text on the clipboard and offer "Paste original with a reason" (event kind `exception`).
+- Respect the 15-minute pause.
