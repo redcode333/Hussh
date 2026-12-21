@@ -1,0 +1,26 @@
+{
+  "name": "@hussh/demo-video",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Hussh demo video, built with Remotion. Not part of the npm workspaces: install it on its own.",
+  "scripts": {
+    "prepare-media": "node scripts/prepare.mjs",
+    "studio": "npm run prepare-media && remotion studio src/index.ts",
+    "render": "node scripts/render.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "@remotion/bundler": "^4.0.550",
+    "@remotion/cli": "4.0.550",
+    "@remotion/google-fonts": "4.0.550",
+    "@remotion/renderer": "^4.0.550",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "typescript": "~5.9.0"
+  }
+}

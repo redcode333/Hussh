@@ -2,7 +2,7 @@
 
 Phase 1 study. We copy **motion and type style only**. Nothing visual from the references is reused: no logos, names, screenshots, copy or colours.
 
-How this was measured: `ref1.mp4` and `ref2.mp4` (both 1920×1080, with audio) were read as contact sheets at 15 fps (one tile = 66 ms), plus ffmpeg scene-cut detection and a few full-resolution frames. Times are therefore **±70 ms**. Easing is judged from how far an element moves per tile, so it is a **family** (ease-out, linear, overshoot), not a fitted curve. The reanimate scripts (bun and Playwright) were not run: bun is not installed in WSL and the install was not allowed. Both references are videos, so frame reading is what those scripts would have done.
+How this was measured: `demo/ref/ref1.mp4` and `demo/ref/ref2.mp4` (both 1920×1080, with audio) were read as contact sheets at 15 fps (one tile = 66 ms), plus ffmpeg scene-cut detection and a few full-resolution frames. Times are therefore **±70 ms**. Easing is judged from how far an element moves per tile, so it is a **family** (ease-out, linear, overshoot), not a fitted curve. The reanimate scripts (bun and Playwright) were not run: bun is not installed in WSL and the install was not allowed. Both references are videos, so frame reading is what those scripts would have done.
 
 | | ref1 | ref2 |
 |---|---|---|
