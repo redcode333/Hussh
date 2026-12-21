@@ -14,3 +14,4 @@ fixtures/demo-files/
 # demo video inputs and outputs: refs, music, recordings, renders (never committed)
 demo/
 .reanimate/
+apps/demo-video/src/generated/
