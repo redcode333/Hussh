@@ -5,7 +5,26 @@ Two versions, 1920×1080, 30 fps, no voice-over. **ref1: 53.0 s. ref2: 50.0 s** 
 The timeline is code: `src/data/timeline.ts` (times), `src/data/captions.ts` (every word on screen), `src/data/footage.ts` (which recording, which seconds of it). The tables below match them. Every caption is backed by README.md, CHANGELOG.md, hack.md or the app's own text.
 
 ## Beat map
-**Pending: `demo/music/track.mp3` is not in the repo yet.** `scripts/prepare.mjs` finds the beats (`src/data/beats.ts`: spectral-flux onsets, tempo by autocorrelation, phase by grid fit; tested on click tracks) and writes them to `src/generated/media.json`. Every boundary then moves to the nearest beat within ±0.25 s, unless that would cut a caption's 1.2 s reading time (`snapToBeats`). When the track is added, the BPM and the beat list go here.
+**124 BPM, 4/4, original music** (`music/compose.mjs`, licence in `demo/music/LICENSE.txt`: original composition, no third-party samples). Kick on every beat, claps on 2 and 4, offbeat hats, synth bass, plucked chords (Am F C G). The beat grid is exact: beat n is at n × 60/124 s = n × 0.4839 s, first beat at 0. `scripts/prepare.mjs` reads it from `demo/music/track.json` and, as a cross-check, its detector (`src/data/beats.ts`) finds the same 124 BPM in both mp3s.
+
+Every boundary moves to the nearest beat within ±0.25 s, unless that would cut a caption's 1.2 s reading time (`snapToBeats`). The riser ends on the intro→crux cut (ref1 **8.23 s** = beat 17, ref2 **6.77 s** = beat 14); the final hit is on the last beat (ref1 52.26 s, ref2 48.87 s) and the music fades over the last 0.8 s. The tracks are as long as their videos (ref1 53.2 s, ref2 49.8 s), not 60 s.
+
+| ref1 scene | after snapping | ref2 scene | after snapping |
+|---|---|---|---|
+| burst | 0.00–0.97 | dots | 0.00–0.97 |
+| line 1 | 0.97–3.70 | lockup | 0.97–3.39 |
+| line 2 | 3.70–6.29 | ticker | 3.39–5.20 |
+| logo | 6.29–8.00 | logo | 5.20–7.00 |
+| c1 install | 8.00–11.13 | c1 install | 7.00–10.16 |
+| c2 setup | 11.13–15.00 | c2 setup | 10.16–14.03 |
+| c3 clipboard | 15.00–21.77 | c3 clipboard | 14.03–20.81 |
+| c4 judge | 21.77–25.64 | c4 judge | 20.81–24.68 |
+| c5 words | 25.64–29.03 | c5 words | 24.68–27.80 |
+| c6 drop | 29.03–33.87 | c6 drop | 27.80–32.90 |
+| c7 agent | 33.87–37.74 | c7 agent | 32.90–36.77 |
+| c8 watchtower | 37.74–44.03 | c8 watchtower | 36.77–43.06 |
+| line / stack / card | 44.03–46.45 / 47.90 / 49.84 | lockup / ticker | 43.06–44.52 / 45.97 |
+| end | 49.84–53.23 | end | 45.97–49.84 |
 
 ## Fonts
 | Version | Headings and captions | Mono | App screens |
@@ -44,13 +63,13 @@ Each scene: 0.6 s caption card (caption large with the owl), then the real foota
 
 | # | Length | Owl | Footage | Caption |
 |---|---|---|---|---|
-| 1 | 3.2 s | calm | `install.mp4` (by hand). Until it exists: the real screenshot `docs/screens/island-pill.png` | **One installer. No admin rights.** |
-| 2 | 4.0 s | calm | `setup-island.mp4` (recorded): Settings, server address and enrolment code typed, "Register this laptop" → "This laptop is registered." With `setup-judge.mp4` (by hand) it is followed by the Watchtower LLM judge with the key already masked and "Test connection" → "Connected: …" | **Connect your server. The AI key is optional.** |
+| 1 | 3.2 s | calm | `install.mp4` (recorded live: the real `Hussh-Setup-0.1.0.exe`, no admin prompt, installer progress, then the pill "Protected"; the taskbar tray is outside the recorded area, so the tray icon is not shown) | **One installer. No admin rights.** |
+| 2 | 4.0 s | calm | `setup-island.mp4` (recorded): Settings, server address and enrolment code typed, "Register this laptop" → "This laptop is registered." With `setup-judge.mp4` (recorded live) it is followed by the Watchtower LLM judge with the key already masked and "Test connection" → "Connected: …" | **Connect your server. The AI key is optional.** |
 | 3 | 6.4 s | calm → alert → happy | `clipboard.mp4` (recorded): fake key copied in Notepad → "API key copied" → the local AI page → Clipboard tab → Ctrl+V gives `[KEY_1]`, "Pasted safely" → Notepad gets the original | **The AI gets [KEY_1]. You keep the key.** |
-| 4 | 4.0 s | alert | `judge.mp4` (by hand, needs a real model key): invented acquisition text pasted → "Looks like an acquisition" | **No pattern? An AI judge reads the masked text.** |
+| 4 | 4.0 s | alert | `judge.mp4` (recorded live, real Gemini key on the demo server): invented acquisition text copied from a fixtures page, pasted → "Looks like an acquisition" | **No pattern? An AI judge reads the masked text.** |
 | 5 | 3.2 s | alert → happy | `company-words.mp4` (recorded): `Call Northwind Labs about project-falcon` → "Company name copied" → `Call [CUSTOMER_1] about [PROJECT_1]`, "Pasted safely" | **Your codenames and customers get placeholders.** |
 | 6 | 5.0 s | calm → alert → happy | `drop-zone.mp4` (recorded): `customers-demo.csv` dragged from Explorer onto the pill → Drop zone → risk 100 → 0, `customers-demo.hussh.csv` appears → "Drag cleaned file into AI" → the page shows `[EMAIL_1]`, `[PHONE_1]`, `[SECRET_1]` | **Drop a file. Upload the clean copy.** |
-| 7 | 4.0 s | shush | `agent.mp4` (by hand, live Claude Code). Until it exists: the real screenshot `docs/screens/agent-guard.png` ("Held a read of .env", from `npm run demo:agent`) | **A coding agent asks for .env. Hussh holds it.** |
+| 7 | 4.0 s | shush | `agent.mp4` (recorded live: a real headless Claude Code session reads `.env`, Agent Guard installed through Settings; the island says "Agent held" and Claude answers that a Hussh hook blocked the read) | **A coding agent asks for .env. Hussh holds it.** |
 | 8 | 6.2 s | worried | `watchtower.mp4` (recorded): Today, exposure strip, Whispers "4 of 5 · ChatGPT", case "payment-engine is almost fully described" → "Why this needs you" → "Name hidden until you open an investigation" | 0 to 3.2 s **Small pieces add up. Watchtower shows it.** · 3.2 s on **Masked, and names hidden until an investigation.** |
 
 Privacy in the footage: Notepad's tab strip (titles of the recording machine's own tabs) and Explorer's navigation pane (account name) are covered in every frame (`REDACT` in footage.ts). The taskbar is never recorded.

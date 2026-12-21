@@ -71,7 +71,7 @@ for (const version of versions) {
   let last = -1;
   await renderMedia({
     serveUrl, composition, codec: 'h264', crf: 20, pixelFormat: 'yuv420p', audioCodec: 'aac', audioBitrate: '192k',
-    outputLocation: file, muted: !media.music, enforceAudioTrack: !preview,
+    outputLocation: file, muted: !media.music, enforceAudioTrack: !preview, concurrency: 2,
     onProgress: ({ progress }) => {
       const p = Math.floor(progress * 10);
       if (p !== last) console.log(`  ${version} ${p * 10}%`);

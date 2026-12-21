@@ -36,7 +36,7 @@ describe('footage plan', () => {
   });
 
   it('refuses footage that would need more than the maximum speed-up', () => {
-    expect(() => plan('c4-judge', 3.4, { 'judge.mp4': 30 })).toThrow(/trim the recording/);
+    expect(() => plan('c3-clipboard', 2, recorded)).toThrow(/trim the recording/);
   });
 
   it('uses the real screenshot when a hand recording is missing, and marks the judge scene pending', () => {

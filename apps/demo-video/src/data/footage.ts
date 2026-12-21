@@ -37,6 +37,9 @@ export const REDACT: Record<string, Box[]> = {
   'company-words.mp4': [{ x: 180, y: 192, w: 540, h: 48 }],
   // Explorer's navigation pane shows the OneDrive account name.
   'drop-zone.mp4': [{ x: 126, y: 356, w: 196, h: 350 }],
+  // The saved key field: its placeholder shows the last four characters of the key. Its place was written to
+  // demo/recordings/setup-judge.redact.json by the recorder (the same in every take); it is covered in every frame.
+  'setup-judge.mp4': [{ x: 500, y: 738, w: 296, h: 76 }],
 };
 
 /** The part of the recorded screen to show (source pixels): the windows, without empty desktop. */
@@ -44,10 +47,15 @@ export const CROP_DEFAULT: Box = { x: 90, y: 0, w: 1740, h: 925 };
 export const CROP: Record<string, Box> = { 'watchtower.mp4': { x: 90, y: 84, w: 1740, h: 925 } };
 
 export const FOOTAGE: Record<string, SceneFootage> = {
-  'c1-install': { options: [[{ file: 'install.mp4' }]], screenshot: 'island-pill.png', mood: 'calm' },
+  'c1-install': {
+    // The installer window filling up, then the pill "Protected" (it appears about 24 s into the recording).
+    options: [[{ file: 'install.mp4', from: 6.0, to: 8.0 }, { file: 'install.mp4', from: 15.5, to: 17.0 }, { file: 'install.mp4', from: 23.8, to: 27.0 }]],
+    screenshot: 'island-pill.png',
+    mood: 'calm',
+  },
   'c2-setup': {
     options: [
-      [{ file: 'setup-island.mp4', from: 4.0, to: 7.6 }, { file: 'setup-judge.mp4' }],
+      [{ file: 'setup-island.mp4', from: 4.0, to: 7.6 }, { file: 'setup-judge.mp4', from: 5.8, to: 11.3 }],
       [{ file: 'setup-island.mp4', from: 0.6, to: 8.4 }],
     ],
     mood: 'calm',
@@ -57,7 +65,11 @@ export const FOOTAGE: Record<string, SceneFootage> = {
     mood: 'calm',
     moodAt: [{ file: 'clipboard.mp4', t: 2.8, mood: 'alert' }, { file: 'clipboard.mp4', t: 8.5, mood: 'happy' }],
   },
-  'c4-judge': { options: [[{ file: 'judge.mp4' }]], mood: 'alert', pending: 'the LLM judge labelling the acquisition text (needs a real model key)' },
+  'c4-judge': {
+    // Copy the invented text, paste it into the AI page, the island says "Looks like an acquisition" (10 s in).
+    options: [[{ file: 'judge.mp4', from: 1.0, to: 3.5 }, { file: 'judge.mp4', from: 7.6, to: 13.2 }]],
+    mood: 'alert',
+    pending: 'the LLM judge labelling the acquisition text (needs a real model key)' },
   'c5-words': {
     options: [[{ file: 'company-words.mp4', from: 5.4, to: 7.2 }, { file: 'company-words.mp4', from: 8.0, to: 10.1 }]],
     mood: 'alert',
@@ -68,7 +80,12 @@ export const FOOTAGE: Record<string, SceneFootage> = {
     mood: 'calm',
     moodAt: [{ file: 'drop-zone.mp4', t: 6.7, mood: 'alert' }, { file: 'drop-zone.mp4', t: 8.25, mood: 'happy' }],
   },
-  'c7-agent': { options: [[{ file: 'agent.mp4' }]], screenshot: 'agent-guard.png', mood: 'shush' },
+  'c7-agent': {
+    // The command, the island saying "Agent held" (5 s in), Claude's answer in the terminal (about 10 s in).
+    options: [[{ file: 'agent.mp4', from: 4.0, to: 6.5 }, { file: 'agent.mp4', from: 8.8, to: 12.4 }]],
+    screenshot: 'agent-guard.png',
+    mood: 'shush',
+  },
   'c8-watchtower': { options: [[{ file: 'watchtower.mp4', from: 0.5, to: 5.0 }, { file: 'watchtower.mp4', from: 7.6, to: 11.5 }]], mood: 'worried' },
 };
 

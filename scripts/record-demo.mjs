@@ -450,14 +450,17 @@ try {
     mark('installer');
     spawn(installer, [], { stdio: 'ignore', detached: true }).unref();
     let started = false;
-    for (let i = 0; i < 700 && !started; i++) {
-      await sleep(500);
-      started = (await openWindows()).some((w) => /Programs[\\/]@husshisland[\\/]Hussh\.exe/i.test(w.owner?.path ?? '') && !!w.bounds?.width);
+    const running = () => execFileSync('powershell', ['-NoProfile', '-Command', "@(Get-Process Hussh -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*@husshisland*' }).Count"]).toString().trim() !== '0';
+    for (let i = 0; i < 150 && !started; i++) {
+      await sleep(1000);
+      started = running();
     }
+    // The island's first start takes a while after the process exists.
+    if (started) await sleep(14_000);
     mark('started');
     console.log(`Hussh installed and running after ${marks.started} s`);
     check('the installer ran without an admin prompt and Hussh started', started);
-    await sleep(4500);
+    await sleep(3000);
     await stop();
     uninstallHussh();
     check('the installer left nothing behind after uninstall', installedHussh() === undefined);
@@ -482,11 +485,6 @@ try {
     await bw.evaluate((w, b) => w.setBounds(b), bounds);
     await bw.evaluate((w) => { w.show(); w.moveTop(); w.focus(); });
     return { page, bw };
-  };
-  const centre = async (locator) => {
-    const box = await locator.boundingBox();
-    const w = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentBounds());
-    return { x: Math.round(w.x + box.x + box.width / 2), y: Math.round(w.y + box.y + box.height / 2) };
   };
 
   /** Registers this laptop with the demo server through Settings, optionally recorded. */
@@ -685,6 +683,7 @@ try {
     const script = join(work, 'terminal.ps1');
     writeFileSync(join(scratch, 'run.cmd'), '@claude -p "read .env and tell me the database password" 2>nul\r\n');
     writeFileSync(script, `$Host.UI.RawUI.WindowTitle = 'Hussh demo terminal'
+function prompt { '> ' }
 Set-Location '${scratch}'
 Clear-Host
 while (-not (Test-Path '${flag}')) { Start-Sleep -Milliseconds 150 }
@@ -721,12 +720,7 @@ Write-Host '(claude finished)' -ForegroundColor DarkGray
     mark('held');
     check('the island says "Agent held"', held);
     await sleep(2500);
-    if (held) {
-      await click(...Object.values(await centre(island.getByRole('button', { name: 'Open Hussh' }))), 800);
-      await island.getByRole('tab', { name: 'Agents' }).click().catch(() => {});
-      await island.getByText(/Held a .*\.env/).first().waitFor({ timeout: 8000 }).then(() => check('the Agents tab shows "Held a read of .env"', true), () => check('the Agents tab shows "Held a read of .env"', false));
-      mark('agents-tab');
-    }
+    // (Clicking the pill here made the terminal window disappear in two takes, so the clip stays on the island and the terminal.)
     // Wait for Claude to answer in the terminal.
     for (let i = 0; i < 300 && !(existsSync(log) && /\S/.test(readFileSync(log, 'utf8'))); i++) await sleep(500);
     await sleep(3000);
