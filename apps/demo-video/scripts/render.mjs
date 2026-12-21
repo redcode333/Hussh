@@ -27,8 +27,8 @@ const media = JSON.parse(readFileSync(join(here, 'src/generated/media.json'), 'u
 
 const problems = [];
 if (!media.music) problems.push('demo/music/track.mp3 is missing');
-else if (!media.music.licence) problems.push('demo/music/LICENSE.txt is missing');
-const timelines = Object.fromEntries(versions.map((v) => [v, snapToBeats(baseTimeline(v), media.music?.beats ?? [], captionMinimums(v))]));
+else if (!media.music.ref1.licence) problems.push('demo/music/LICENSE.txt is missing');
+const timelines = Object.fromEntries(versions.map((v) => [v, snapToBeats(baseTimeline(v), media.music?.[v].beats ?? [], captionMinimums(v))]));
 for (const s of timelines[versions[0]].filter((x) => x.id.startsWith('c'))) {
   const p = plan(s.id, s.end - s.start - 0.6, media.recordings);
   if (p.kind === 'pending') problems.push(`${s.id}: recording pending (${p.note})`);

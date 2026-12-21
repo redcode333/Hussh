@@ -18,15 +18,27 @@ const recordings = {};
 const recDir = join(demo, 'recordings');
 if (existsSync(recDir)) for (const name of readdirSync(recDir).filter((n) => n.endsWith('.mp4'))) recordings[name] = seconds(join(recDir, name));
 
-let music = null;
-const track = join(demo, 'music/track.mp3');
-if (existsSync(track)) {
+// One track per version (track.mp3 for ref1, track-ref2.mp3 for ref2, else track.mp3). The beat grid comes from
+// track.json (written by music/compose.mjs, which knows its BPM); a track without it gets its beats detected.
+const musicDir = join(demo, 'music');
+const licence = existsSync(join(musicDir, 'LICENSE.txt'));
+const known = existsSync(join(musicDir, 'track.json')) ? JSON.parse(readFileSync(join(musicDir, 'track.json'), 'utf8')) : null;
+function analyse(name) {
+  const file = join(musicDir, name);
+  const length = seconds(file);
   const sampleRate = 22050;
-  const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', track, '-ac', '1', '-ar', String(sampleRate), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
-  const samples = new Float32Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 4));
-  const map = detectBeats(samples, sampleRate);
-  music = { file: 'music/track.mp3', duration: seconds(track), ...map, licence: existsSync(join(demo, 'music/LICENSE.txt')) };
-  console.log(`music: ${map.bpm} BPM, ${map.beats.length} beats, first at ${map.beats[0]} s`);
+  const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(sampleRate), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
+  const detected = detectBeats(new Float32Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 4)), sampleRate);
+  console.log(`music ${name}: detected ${detected.bpm} BPM${known ? `, composed at ${known.bpm}` : ''}, ${length.toFixed(2)} s`);
+  if (!known) return { file: `music/${name}`, duration: length, ...detected, licence };
+  const step = 60 / known.bpm;
+  const beats = Array.from({ length: Math.floor(length / step) + 1 }, (_, i) => Math.round((known.firstBeat + i * step) * 1000) / 1000);
+  return { file: `music/${name}`, duration: length, bpm: known.bpm, beats, bars: beats.filter((_, i) => i % 4 === 0), licence };
+}
+let music = null;
+if (existsSync(join(musicDir, 'track.mp3'))) {
+  const one = analyse('track.mp3');
+  music = { ref1: one, ref2: existsSync(join(musicDir, 'track-ref2.mp3')) ? analyse('track-ref2.mp3') : one };
 } else console.log('music: none (demo/music/track.mp3 is missing)');
 
 const handleFile = join(demo, 'handle.txt');

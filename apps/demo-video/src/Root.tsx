@@ -10,14 +10,14 @@ import { TYPE } from './theme.ts';
 /** Written by scripts/prepare.mjs from what is in demo/. */
 const media = generated as unknown as {
   recordings: Record<string, number>;
-  music: { file: string; beats: number[]; bpm: number } | null;
+  music: Record<Version, { file: string; beats: number[]; bpm: number }> | null;
   handle: string | null;
 };
 
 const HANKEN = hanken('normal', { weights: ['500'], subsets: ['latin'] }).fontFamily;
 
 export function timelineFor(version: Version) {
-  return snapToBeats(baseTimeline(version), media.music?.beats ?? [], captionMinimums(version));
+  return snapToBeats(baseTimeline(version), media.music?.[version].beats ?? [], captionMinimums(version));
 }
 
 /** The two display-font candidates for ref2, on one frame, to pick the closer one. */
@@ -41,7 +41,7 @@ export function Root() {
     <>
       {(['ref1', 'ref2'] as const).map((version) => {
         const timeline = timelineFor(version);
-        const props: VideoProps = { version, timeline, recordings: media.recordings, music: media.music, handle: media.handle };
+        const props: VideoProps = { version, timeline, recordings: media.recordings, music: media.music?.[version] ?? null, handle: media.handle };
         return (
           <Composition
             key={version}
