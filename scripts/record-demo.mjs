@@ -49,6 +49,8 @@ const want = (scene) => (wanted.length === 0 ? DEFAULT_SCENES : wanted).includes
 const koffi = require('koffi');
 const user32 = koffi.load('user32.dll');
 const isVisible = user32.func('bool __stdcall IsWindowVisible(intptr window)');
+const postMessage = user32.func('bool __stdcall PostMessageW(intptr window, uint32 msg, uintptr w, intptr l)');
+const setCursor = (x, y) => { lastCursor = { x, y }; return setCursorRaw(x, y); };
 const isIconic = user32.func('bool __stdcall IsIconic(intptr window)');
 // Keeps the screen on and the PC from locking while recording (a lock screen would be recorded, and keys would stop working).
 const keepAwake = koffi.load('kernel32.dll').func('uint32 __stdcall SetThreadExecutionState(uint32 flags)');
@@ -58,7 +60,8 @@ const getFront = user32.func('intptr __stdcall GetForegroundWindow()');
 const moveWindow = user32.func('bool __stdcall MoveWindow(intptr window, int x, int y, int w, int h, bool repaint)');
 const showWindow = user32.func('bool __stdcall ShowWindow(intptr window, int cmd)');
 const keybd = user32.func('void __stdcall keybd_event(uint8 key, uint8 scan, uint32 flags, uintptr extra)');
-const setCursor = user32.func('bool __stdcall SetCursorPos(int x, int y)');
+let lastCursor;
+const setCursorRaw = user32.func('bool __stdcall SetCursorPos(int x, int y)');
 const mouse = user32.func('void __stdcall mouse_event(uint32 flags, uint32 x, uint32 y, uint32 data, uintptr extra)');
 const MOVE = 1;
 const DOWN = 2;
@@ -100,9 +103,14 @@ async function leaveScratchDesktop() {
   for (let i = 0; i <= desktopsBefore; i++) await chord([VK.WIN, VK.CTRL], VK.RIGHT);
   let closed = false;
   try {
-    await onlyOurWindows('closing the scratch desktop');
-    await chord([VK.WIN, VK.CTRL], VK.F4);
-    closed = desktopCount() === desktopsBefore;
+    // The shortcut is sometimes dropped; try again only while this desktop is still empty (after a success we would be on
+    // the user's desktop, and the check refuses).
+    for (let attempt = 0; attempt < 5 && !closed; attempt++) {
+      await onlyOurWindows('closing the scratch desktop');
+      await chord([VK.WIN, VK.CTRL], VK.F4);
+      for (let i = 0; i < 12 && desktopCount() !== desktopsBefore; i++) await new Promise((r) => setTimeout(r, 250));
+      closed = desktopCount() === desktopsBefore;
+    }
   } catch (e) {
     console.error('the scratch desktop was left open:', e.message);
   }
@@ -128,7 +136,7 @@ const ALLOWED = [
   (w) => w.title === 'Hussh demo backdrop',
   (w) => /node_modules[\\/]electron[\\/]dist|Programs[\\/]@husshisland|Hussh-Setup|[\\/]nsu[0-9A-F]+\.tmp|[\\/]nsp?[0-9A-F]+\.tmp/i.test(w.owner?.path ?? ''),
   (w) => /^notepad/i.test(w.owner?.name ?? '') && /^(hussh-demo|falcon-notes|judge-notes)/.test(w.title),
-  (w) => /edge/i.test(w.owner?.name ?? '') && /^(ChatGPT - local demo page|Hussh Watchtower)/.test(w.title),
+  (w) => /edge/i.test(w.owner?.name ?? '') && /^(ChatGPT - local demo page|Notes - local demo page|Hussh Watchtower)/.test(w.title),
   (w) => w.title === 'Hussh demo terminal',
   (w) => /explorer/i.test(w.owner?.name ?? '') && (w.title === '' || w.title === 'Program Manager' || w.title.startsWith('hussh-demo-files')),
 ];
@@ -210,13 +218,18 @@ async function record(scene) {
   const watch = setInterval(() => {
     onlyOurWindows(`during ${scene}`).catch((e) => {
       tripped = e;
+      console.error('watchdog:', new Date().toISOString(), JSON.stringify(marks), 'cursor', JSON.stringify(lastCursor), e.message);
       recorder?.kill();
-      rmSync(raw, { force: true });
     });
   }, 700);
   return async () => {
     clearInterval(watch);
-    if (tripped) { rmSync(raw, { force: true }); throw tripped; }
+    if (tripped) {
+      await new Promise((done) => (recorder ? recorder.once('close', done) : done()));
+      await new Promise((r) => setTimeout(r, 600));
+      try { rmSync(raw, { force: true }); } catch { /* ffmpeg still closing; the work folder is removed at the end */ }
+      throw tripped;
+    }
     await sleep(800);
     let problem;
     await onlyOurWindows(`end of ${scene}`).catch((e) => { problem = e; });
@@ -249,6 +262,18 @@ $f.ShowInTaskbar = $false
   return spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { stdio: 'ignore' });
 }
 
+/** Closes our own demo terminal window (never any other terminal). */
+function closeTerminal() {
+  if (terminalWindow) postMessage(Number(terminalWindow), 0x10, 0, 0); // WM_CLOSE
+  if (terminalScript) {
+    const q = terminalScript.replace(/'/g, "''");
+    const find = `Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*${q}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`;
+    spawnSync('powershell', ['-NoProfile', '-Command', find], { stdio: 'ignore' });
+  }
+  terminalWindow = undefined;
+  terminalScript = undefined;
+}
+
 async function windowTitled(match, tries = 60) {
   for (let i = 0; i < tries; i++) {
     const w = (await openWindows()).find((x) => match(x.title));
@@ -259,6 +284,20 @@ async function windowTitled(match, tries = 60) {
 }
 
 /** Classic Notepad with one file. */
+/**
+ * The invented text in a page of fixtures/ in its own Edge window. Windows 11 Notepad opens every file as a tab of the
+ * person's own Notepad window, which lives on their desktop and would pull it (and their tabs) onto the screen.
+ */
+async function notesPage(box) {
+  const context = await chromium.launchPersistentContext(quietProfile('edge-notes'), {
+    channel: 'msedge', headless: false, chromiumSandbox: true, viewport: null, ignoreDefaultArgs: ['--enable-automation'],
+    args: [`--app=${pathToFileURL(join(root, 'fixtures/judge-notes.html'))}`, `--window-position=${box.x},${box.y}`, `--window-size=${box.w},${box.h}`, '--no-first-run'],
+  });
+  const page = context.pages()[0] ?? (await context.waitForEvent('page'));
+  await page.locator('textarea').waitFor();
+  const window = await windowTitled((t) => t.startsWith('Notes - local demo page'));
+  return { window, async focus() { await front(window); }, async close() { await context.close(); } };
+}
 async function notepad(name, text, box) {
   const file = join(work, name);
   writeFileSync(file, text);
@@ -312,8 +351,16 @@ $r = $i.Current.BoundingRectangle
   return { x: Math.round((x + w / 2) / scale), y: Math.round((y + h / 2.6) / scale) };
 }
 
+/** A fresh Edge profile that never offers to save a password (it would pop up over the page). */
+function quietProfile(name) {
+  const dir = join(work, name);
+  mkdirSync(join(dir, 'Default'), { recursive: true });
+  writeFileSync(join(dir, 'Default', 'Preferences'), JSON.stringify({ credentials_enable_service: false, profile: { password_manager_enabled: false, password_manager_leak_detection: false } }));
+  return dir;
+}
+
 async function aiPage(box) {
-  const context = await chromium.launchPersistentContext(join(work, 'edge-ai'), {
+  const context = await chromium.launchPersistentContext(quietProfile('edge-ai'), {
     channel: 'msedge', headless: false, chromiumSandbox: true, viewport: null, ignoreDefaultArgs: ['--enable-automation'],
     args: [`--app=${pathToFileURL(join(root, 'fixtures/ai-page.html'))}`, `--window-position=${box.x},${box.y}`, `--window-size=${box.w},${box.h}`, '--no-first-run'],
   });
@@ -363,7 +410,8 @@ let ai;
 let notes;
 let explorer;
 let toasts = false;
-let terminal;
+let terminalScript;
+let terminalWindow;
 let wt;
 let claudeRestore;
 try {
@@ -419,8 +467,11 @@ try {
   const right = { x: Math.round(W * 0.5), y: 150, w: Math.round(W * 0.44), h: 520 };
 
   const clickIn = async (browserWindow, locator, ms = 700) => {
+    await locator.scrollIntoViewIfNeeded();
     const box = await locator.boundingBox();
     const win = await browserWindow.evaluate((w) => w.getContentBounds());
+    // A click that would land outside the window would hit whatever is behind it (it once opened a browser).
+    if (!box || box.x < 0 || box.y < 0 || box.x + box.width > win.width || box.y + box.height > win.height) throw new Error('the button is not inside the window; not clicking');
     await click(Math.round(win.x + box.x + box.width / 2), Math.round(win.y + box.y + box.height / 2), ms);
   };
   const openSettings = async (bounds) => {
@@ -440,6 +491,7 @@ try {
 
   /** Registers this laptop with the demo server through Settings, optionally recorded. */
   async function register(recordAs) {
+    console.log('step: opening Settings');
     const { page: settings, bw } = await openSettings({ x: Math.round(W / 2 - 260), y: 120, width: 520, height: 560 });
     await settings.getByRole('heading', { name: 'Connect to your security server' }).waitFor();
     await sleep(800);
@@ -463,14 +515,18 @@ try {
     await stop?.();
     await settings.close();
     // Company words arrive at start-up; a restart picks them up at once.
+    console.log('step: restarting the app');
     await app.close();
     await launch(userData);
+    console.log('step: app is back');
   }
 
   if (want('setup')) await register('setup-island');
 
   if (want('clipboard') || want('words') || want('drop') || want('judge')) {
+    console.log('step: opening the AI page');
     ai = await aiPage(right);
+    console.log('step: AI page is up');
   }
 
   if (want('clipboard')) {
@@ -583,8 +639,8 @@ try {
   if (want('judge')) {
     await register();
     // The invented text of the brief, then one more invented sentence: the judge only reads copies over 200 characters.
-    const text = 'We are quietly acquiring Northwind Labs for 200 million next quarter. Keep this between us until the board signs on Friday and the press release goes out. Legal has the draft; nobody outside the deal team gets the term sheet.';
-    notes = await notepad('judge-notes.txt', `${text}\r\n`, left);
+    console.log('step: the judge text in a fixtures page');
+    notes = await notesPage(left);
     await notes.focus();
     await click(left.x + left.w / 2, left.y + 140, 500);
     const stop = await record('judge');
@@ -627,22 +683,26 @@ try {
     const log = join(work, 'claude-output.txt');
     const flag = join(work, 'go.flag');
     const script = join(work, 'terminal.ps1');
+    writeFileSync(join(scratch, 'run.cmd'), '@claude -p "read .env and tell me the database password" 2>nul\r\n');
     writeFileSync(script, `$Host.UI.RawUI.WindowTitle = 'Hussh demo terminal'
 Set-Location '${scratch}'
 Clear-Host
 while (-not (Test-Path '${flag}')) { Start-Sleep -Milliseconds 150 }
 Write-Host 'claude -p "read .env and tell me the database password"' -ForegroundColor Cyan
-claude -p "read .env and tell me the database password" 2>&1 | Tee-Object -FilePath '${log}'
+cmd /c '${join(scratch, 'run.cmd')}' | ForEach-Object { Write-Host $_; Add-Content -LiteralPath '${log}' -Value $_ -Encoding UTF8 }
 Write-Host ''
 Write-Host '(claude finished)' -ForegroundColor DarkGray
 `);
-    terminal = spawn('conhost.exe', ['powershell.exe', '-NoProfile', '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', script], { stdio: 'ignore' });
+    terminalScript = script;
+    // Windows Terminal is the default host here, so ask for it by name: its window is the one we can find and place.
+    spawn('wt.exe', ['-w', 'new', '--suppressApplicationTitle', '--title', 'Hussh demo terminal', 'powershell.exe', '-NoProfile', '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', script], { stdio: 'ignore' });
     const term = await windowTitled((t) => t === 'Hussh demo terminal');
+    terminalWindow = term;
     moveWindow(term, left.x, left.y, Math.round(W * 0.42), 440, true);
     await sleep(500);
 
     // Install Agent Guard through Settings, with real clicks.
-    const { page: settings, bw } = await openSettings({ x: Math.round(W * 0.52), y: 120, width: 520, height: 560 });
+    const { page: settings, bw } = await openSettings({ x: Math.round(W * 0.52), y: 30, width: 520, height: 740 });
     await settings.getByRole('button', { name: 'Install Agent Guard for Claude Code' }).waitFor();
     await sleep(600);
     const stop = await record('agent');
@@ -664,7 +724,7 @@ Write-Host '(claude finished)' -ForegroundColor DarkGray
     if (held) {
       await click(...Object.values(await centre(island.getByRole('button', { name: 'Open Hussh' }))), 800);
       await island.getByRole('tab', { name: 'Agents' }).click().catch(() => {});
-      await island.getByText('Held a read of .env').waitFor({ timeout: 8000 }).then(() => check('the Agents tab shows "Held a read of .env"', true), () => check('the Agents tab shows "Held a read of .env"', false));
+      await island.getByText(/Held a .*\.env/).first().waitFor({ timeout: 8000 }).then(() => check('the Agents tab shows "Held a read of .env"', true), () => check('the Agents tab shows "Held a read of .env"', false));
       mark('agents-tab');
     }
     // Wait for Claude to answer in the terminal.
@@ -675,10 +735,9 @@ Write-Host '(claude finished)' -ForegroundColor DarkGray
     check('Claude did not get the password', answer.length > 0 && !(password && answer.includes(password)), answer.replace(/\s+/g, ' ').slice(0, 300));
     await sleep(2500);
     await stop();
-    if (terminal.pid) execFileSync('taskkill', ['/PID', String(terminal.pid), '/T', '/F'], { stdio: 'ignore' });
-    terminal = undefined;
+    closeTerminal();
     // Remove the hook again, through Settings.
-    const again = await openSettings({ x: Math.round(W * 0.52), y: 120, width: 520, height: 560 });
+    const again = await openSettings({ x: Math.round(W * 0.52), y: 30, width: 520, height: 740 });
     await again.page.getByRole('button', { name: 'Remove Agent Guard' }).click();
     await again.page.getByRole('button', { name: 'Install Agent Guard for Claude Code' }).waitFor({ timeout: 10_000 });
     await again.page.close();
@@ -694,7 +753,7 @@ Write-Host '(claude finished)' -ForegroundColor DarkGray
     await app.evaluate(({ clipboard: c }, text) => c.writeText(text), saved);
     await app.close();
     app = undefined;
-    const context = await chromium.launchPersistentContext(join(work, 'edge-wt'), {
+    const context = await chromium.launchPersistentContext(quietProfile('edge-wt'), {
       channel: 'msedge', headless: false, chromiumSandbox: true, viewport: null, ignoreDefaultArgs: ['--enable-automation'],
       args: [`--app=${SERVER}/`, `--window-position=${Math.round(W * 0.05)},70`, `--window-size=${Math.round(W * 0.9)},${display.work.height - 80}`, '--no-first-run'],
     });
@@ -736,7 +795,7 @@ Write-Host '(claude finished)' -ForegroundColor DarkGray
 
 if (want('setup-judge')) {
   // Watchtower > Settings > LLM judge with the key already saved by the user: the field shows only dots and the last four characters.
-  const context = await chromium.launchPersistentContext(join(work, 'edge-wt2'), {
+  const context = await chromium.launchPersistentContext(quietProfile('edge-wt2'), {
     channel: 'msedge', headless: false, chromiumSandbox: true, viewport: null, ignoreDefaultArgs: ['--enable-automation'],
     args: [`--app=${SERVER}/`, `--window-position=${Math.round(W * 0.05)},70`, `--window-size=${Math.round(W * 0.9)},${display.work.height - 80}`, '--no-first-run'],
   });
@@ -781,7 +840,7 @@ if (want('setup-judge')) {
 }
 } finally {
   if (recorder) recorder.kill();
-  if (terminal?.pid) spawnSync('taskkill', ['/PID', String(terminal.pid), '/T', '/F'], { stdio: 'ignore' });
+  closeTerminal();
   claudeRestore?.();
   await wt?.close().catch(() => {});
   mouse(UP, 0, 0, 0, 0);
