@@ -10,3 +10,7 @@ out/
 anchors.log
 .impeccable/
 fixtures/demo-files/
+
+# demo video inputs and outputs: refs, music, recordings, renders (never committed)
+demo/
+.reanimate/
