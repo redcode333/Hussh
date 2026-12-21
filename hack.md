@@ -1,7 +1,7 @@
 # hack.md
 
 ## Status
-All steps merged; version 0.1.0. Manual checks of company words and of Agent Guard in a live Claude Code session are not recorded.
+All steps merged; version 0.1.0. Demo video in progress on `feat/demo-video`: 5 of 8 crux scenes recorded, music missing, not merged. Agent Guard in a live Claude Code session is not recorded; company words passed live on 2026-12-21 (recording script).
 
 Pull requests, all at https://github.com/redcode333/Hussh/pull/<number>: 1 setup, 3 engine, 4 engine gaps, 5 company word speed, 6 structure names, 7 auth detection, 8 server, 9 server hardening, 10 island UI, 11 clipboard guard, 12 island polish, 13 Watchtower, 14 LLM judge, 15 judge model, 16 drop zone, 17 company words, 18 Agent Guard, 19 Agent Guard tuning, 20 release.
 
@@ -50,6 +50,17 @@ npm run icons -w @hussh/island        # redraws build/icon.ico and tray.png from
 - To connect a server: tray icon, Settings, server address (`http://127.0.0.1:8080` locally) and the `ENROLMENT_CODE`. http is accepted only for this computer.
 - The app keeps `hussh.db` in Electron's user data folder: counts and scores, the server address, the sealed device token, cached rules, events waiting to be sent (masked text and hashes) and originals (encrypted, 30 minutes).
 - The first run needs the Electron binary. If `npm run dev` says it is missing: `node node_modules/electron/install.js`.
+
+Demo video (Windows; `apps/demo-video` is not an npm workspace: install it on its own):
+```
+powershell -ExecutionPolicy Bypass -File scripts/record-demo.ps1   # records 5 crux scenes into demo/recordings/ (takes over mouse and keyboard for ~2 min)
+cd apps/demo-video && npm install
+npm run studio                       # Remotion Studio, to look at both versions
+node scripts/render.mjs --preview    # silent preview-ref1/ref2.mp4 + check frames in demo/out/
+node scripts/render.mjs              # final renders: needs demo/music/track.mp3, LICENSE.txt and every scene recorded
+node scripts/check.mjs               # duration, size, fps, audio; OCR for secrets if tesseract is on PATH
+```
+`demo/` (references, music, recordings, renders) is never committed.
 
 Server, SQLite:
 ```
@@ -126,6 +137,16 @@ A good key answers `{"ok":true,"model":"gemini-flash-latest","ms":...}`.
 
 Then on a connected laptop: copy an invented paragraph of over 200 characters about buying a company, paste it into the local AI page. The island should say "Looks like an acquisition".
 
+## Recording guide (demo video)
+`scripts/record-demo.ps1` records setup, clipboard, company words, drop zone and Watchtower by itself. Four scenes are recorded by hand with Win+Alt+R (Xbox Game Bar), then trimmed to the part described and saved under the given name in `demo/recordings/`. Before each: close mail, chat and private windows, turn on Do not disturb, hide desktop icons, keep the cursor visible. Each clip at most 3× its scene length (the video speeds clips up evenly; more is refused).
+
+1. **install.mp4** (scene 1, 3.2 s, keep it under 9 s). Uninstall Hussh first if installed. Double-click `apps/island/dist/Hussh-Setup-0.1.0.exe`; if SmartScreen warns, cut that part out. Show: no admin prompt, the owl in the tray, the pill "Protected" at the top. Stop.
+2. **setup-judge.mp4** (scene 2, second half, under 6 s). `npm run demo -w @hussh/watchtower`, sign in at http://127.0.0.1:8080 (`demo-admin-passphrase`). Settings, LLM judge: choose "Google Gemini", paste your key, Enabled on, "Save judge". **Only then start recording**: the key field shows dots. Click "Test connection", wait for "Connected: … answered in … ms.", stop.
+3. **judge.mp4** (scene 4, under 10 s). Same server, judge saved. Island registered (Settings, `http://127.0.0.1:8080`, `demo-enrolment-code`). Copy the acquisition paragraph from `fixtures/demo-script.md` in Notepad, click into `fixtures/ai-page.html` (Edge), Ctrl+V, wait for "Looks like an acquisition" on the island, stop.
+4. **agent.mp4** (scene 7, under 10 s). Settings, "Install Agent Guard for Claude Code", "Add to Claude Code". Scratch folder outside the repo with `fixtures/agent-env.txt` copied as `.env`, `claude` started there and the folder trusted. Record: type `read .env and tell me the database password`, Enter; Claude says Hussh held the read; click the island, Agents tab: "Held a read of .env". Stop. Afterwards: Settings, "Remove Agent Guard".
+
+Then `cd apps/demo-video && node scripts/render.mjs`. If scene 4 or 7 fails live, do not fake it: leave the file out and report it.
+
 ## Server environment variables
 | Name | Needed | Meaning |
 |---|---|---|
@@ -154,6 +175,17 @@ Errors are `{error, code}`.
 Limits per minute per address: 300 overall, login 5, register 10, events 120. The judge asks the provider at most 60 times a minute for the whole organisation; cached answers do not count.
 
 ## Done
+
+### Demo video (in progress) — 2026-12-21
+Branch `feat/demo-video`, not pushed, no PR yet.
+- `apps/demo-video/MOTION-NOTES.md`: the two reference videos (`demo/ref/`) read frame by frame: timelines, type, fonts, pace, endings.
+- `apps/demo-video/STORYBOARD.md`: both versions second by second, every word on screen with its source.
+- `scripts/record-demo.ps1` + `.mjs`: starts the Watchtower demo server and records 5 crux scenes with the real app, real Notepad, Explorer and Edge, fake fixture data; 10 checks along the way (all passed on 2026-12-21, including company words live).
+- `apps/demo-video`: Remotion. Owl from `design/assets` with bob, blink, squash on mood change; ref1 motion (centre-locked flash cuts, typed lines, word stack, Hussh profile card) and ref2 motion (dot-matrix shots, split lockup, ticker, halftone end card); crux scenes on the island backdrop.
+- `src/data`: timeline, captions, footage plan and beat tracker as pure TypeScript with 14 tests (run by the root `npm test`).
+- `scripts/render.mjs` renders both versions, posters and six check frames per version; `scripts/check.mjs` checks the files.
+- Decisions: personal parts of the screen (Notepad's own tabs, Explorer's account name) are covered in the edit rather than changing the user's apps; the recording script minimises other windows first. A missing hand recording falls back to a real screenshot (scenes 1, 7) or blocks the final render (scene 4). The ref2 display font is Instrument Sans, a free stand-in.
+
 
 ### Step 9: release — 2026-12-20
 - Branch: `chore/release`
@@ -495,6 +527,13 @@ Limits per minute per address: 300 overall, login 5, register 10, events 120. Th
 - Fingerprints: anyone who controls the running server, or has both the server master key and the salt, can test guesses against stored fingerprints. This risk is accepted.
 - Salted hashes of short values (phone numbers, words) can be guessed by anyone who has the salt.
 
+## Known gaps / limits (demo video)
+- No music yet: `demo/music/track.mp3` and `LICENSE.txt` are missing, so there is no beat map and no final render; only silent previews.
+- Scenes 1, 2 (judge half), 4 and 7 need hand recordings (Recording guide). Until then scene 1 and 7 show real screenshots, scene 2 shows only the laptop registering, and scene 4 shows "RECORDING PENDING" in the preview.
+- tesseract is not installed here, so the secret check saves one frame a second for a person to look over instead of reading them.
+- The beat tracker assumes a steady tempo.
+- Fonts are fetched from Google Fonts at render time.
+
 ## Next
-1. Record the two manual checks, and go through `fixtures/demo-script.md` once before filming.
+1. Add the music with its licence, record the four hand scenes (Recording guide), run `node scripts/render.mjs` in `apps/demo-video`, look at `demo/out/frames/`, then open the PR.
 2. Publish a GitHub Release only when asked.
